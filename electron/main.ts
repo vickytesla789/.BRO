@@ -3515,7 +3515,7 @@ function registerIpcHandlers(): void {
       if (req.mediaFoundationData) {
         await s.clearAuthCache().catch(() => {});
         await s
-          .clearStorageData({ storages: ['serviceworkers', 'shadercache', 'websql', 'indexdb'] })
+          .clearStorageData({ storages: ['serviceworkers', 'shadercache', 'indexdb'] })
           .catch(() => {});
       }
     }
