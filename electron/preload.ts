@@ -60,16 +60,6 @@ export interface SafariAPI {
   closeIncursionWebsite: (tabId: string, blockDomain?: boolean) => Promise<void>;
   blockIncursionDomain: (tabId: string, hostname: string) => Promise<void>;
   escapeAdGate: (tabId: string) => Promise<void>;
-  cloudSignInOAuth: (provider: 'google' | 'apple') => Promise<{ ok: boolean; error?: string }>;
-  cloudSignInEmail: (email: string, password: string) => Promise<{ ok: boolean; error?: string }>;
-  cloudSignUpEmail: (
-    email: string,
-    password: string,
-    displayName?: string
-  ) => Promise<{ ok: boolean; error?: string; needsConfirmation?: boolean }>;
-  cloudSignOut: () => Promise<void>;
-  cloudSetPassphrase: (passphrase: string) => Promise<{ ok: boolean; error?: string }>;
-  cloudSyncNow: () => Promise<{ ok: boolean; error?: string }>;
   getSystemSpecs: () => Promise<import('../shared/types').SystemSpecsProfile>;
   setAppEdition: (edition: import('../shared/types').AppEdition) => Promise<import('../shared/types').SystemSpecsProfile>;
   updateMediaEngine: (patch: Partial<import('../shared/types').MediaEngineConfig>) => Promise<import('../shared/types').MediaEngineConfig>;
@@ -278,13 +268,6 @@ const api: SafariAPI = {
   closeIncursionWebsite: (tabId, blockDomain) => ipcRenderer.invoke('incursion:close-website', tabId, blockDomain),
   blockIncursionDomain: (tabId, hostname) => ipcRenderer.invoke('incursion:block-request-domain', tabId, hostname),
   escapeAdGate: (tabId) => ipcRenderer.invoke('incursion:escape-ad-gate', tabId),
-  cloudSignInOAuth: (provider) => ipcRenderer.invoke('cloud:sign-in-oauth', provider),
-  cloudSignInEmail: (email, password) => ipcRenderer.invoke('cloud:sign-in-email', email, password),
-  cloudSignUpEmail: (email, password, displayName) =>
-    ipcRenderer.invoke('cloud:sign-up-email', email, password, displayName),
-  cloudSignOut: () => ipcRenderer.invoke('cloud:sign-out'),
-  cloudSetPassphrase: (passphrase) => ipcRenderer.invoke('cloud:set-passphrase', passphrase),
-  cloudSyncNow: () => ipcRenderer.invoke('cloud:sync-now'),
   getSystemSpecs: () => ipcRenderer.invoke('system:get-specs'),
   setAppEdition: (edition) => ipcRenderer.invoke('system:set-edition', edition),
   updateMediaEngine: (patch) => ipcRenderer.invoke('media-engine:update', patch),

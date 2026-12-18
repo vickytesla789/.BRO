@@ -56,7 +56,6 @@ import {
   BrowserProfile,
   BrowserSettings,
   BuiltinShortcutId,
-  CloudSyncState,
   DownloadItem,
   MediaEnginePreset,
   PerformanceMode,
@@ -70,7 +69,6 @@ import {
   ToolbarShortcutId
 } from '../../shared/types';
 import { TabBar } from './TabBar';
-import { CloudProfileSection } from './CloudProfileSection';
 
 const GROUP_COLORS: Record<TabGroupColor, string> = {
   blue: '#007aff',
@@ -92,7 +90,6 @@ interface ToolbarProps {
   containers: TabContainer[];
   activeContainer: TabContainer | undefined;
   profiles: BrowserProfile[];
-  cloudSync?: CloudSyncState;
   researchFolders: ResearchFolder[];
   bookmarks: BookmarkItem[];
   frequentSearches: Array<{ query: string; count: number; lastUsedAt: number }>;
@@ -140,7 +137,6 @@ export const Toolbar: React.FC<ToolbarProps> = ({
   containers,
   activeContainer,
   profiles,
-  cloudSync,
   researchFolders: _researchFolders,
   bookmarks,
   frequentSearches,
@@ -989,21 +985,12 @@ export const Toolbar: React.FC<ToolbarProps> = ({
             type="button"
             className={`group-pill ${activePopover === 'profile' ? 'active' : ''}`}
             onClick={() => setActivePopover(activePopover === 'profile' ? null : 'profile')}
-            title="User Profile & Cloud Sync"
+            title="User Profile"
             style={{ marginLeft: 2, padding: '0 8px' }}
           >
-            {cloudSync?.account?.avatarUrl ? (
-              <img
-                src={cloudSync.account.avatarUrl}
-                alt={cloudSync.account.displayName}
-                style={{ width: 15, height: 15, borderRadius: '50%', objectFit: 'cover' }}
-              />
-            ) : (
-              <User size={13} color={cloudSync?.account ? '#30d158' : 'var(--accent)'} />
-            )}
+            <User size={13} color="var(--accent)" />
             <span style={{ fontSize: 11.5 }}>
-              {cloudSync?.account?.displayName ??
-                (profiles.find((p) => p.id === settings.activeProfileId)?.name ?? 'Personal')}
+              {profiles.find((p) => p.id === settings.activeProfileId)?.name ?? 'Personal'}
             </span>
           </button>
 
@@ -1161,12 +1148,10 @@ export const Toolbar: React.FC<ToolbarProps> = ({
                   <div style={{ minWidth: 0, flex: 1 }}>
                     <div style={{ fontSize: 13.5, fontWeight: 700 }}>{currentProfile?.name ?? 'Personal'}</div>
                     <div style={{ fontSize: 11.5, color: 'var(--text-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                      {cloudSync?.account?.email ?? (currentProfile?.account ? currentProfile.account.email : 'Local Profile')}
+                      {currentProfile?.account ? currentProfile.account.email : 'Local Profile'}
                     </div>
                   </div>
                 </div>
-
-                <CloudProfileSection cloudSync={cloudSync} />
 
                 {/* Quick Details: Passwords, Addresses, Cards, History */}
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginBottom: 10 }}>

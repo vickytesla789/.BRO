@@ -1,6 +1,6 @@
 {
   "name": "retina-browser",
-  "version": "0.2.0",
+  "version": "2.0.0",
   "author": ".BROWSER Team",
   "description": ".BROWSER — security-first desktop browser with Kattabomman Vault, Containers, Tab Groups, and Mesh Hub",
   "main": "dist-electron/electron/main.js",
@@ -56,7 +56,6 @@
     "@capacitor/android": "^6.2.4",
     "@capacitor/core": "^6.2.4",
     "@noble/post-quantum": "^0.7.1",
-    "@supabase/supabase-js": "^2.120.0",
     "bonjour-service": "^1.4.4",
     "libsodium-wrappers-sumo": "^0.8.4",
     "lucide-react": "^0.511.0",

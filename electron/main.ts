@@ -78,7 +78,6 @@ import {
 import { KattabommanEngine } from './kattabommanEngine';
 import { DiscoveryManager, SignalingMode, SignalingEnvelope, WanSignalingConfig } from './network/discoveryManager';
 import { PeerIdentityManager } from './network/peerIdentity';
-import { CloudSyncManager } from './cloudSync';
 import {
   getEditionSettingsPatch,
   getSystemSpecsProfile,
@@ -106,7 +105,6 @@ let store: BrowserStore;
 let securityEngine: KattabommanEngine;
 let peerIdentity: PeerIdentityManager;
 let discoveryManager: DiscoveryManager;
-let cloudSyncManager: CloudSyncManager | null = null;
 let dynamicIsland: DynamicIslandManager | null = null;
 let shortcutsOverlay: ShortcutsOverlayManager | null = null;
 let spotlightOverlay: SpotlightOverlayManager | null = null;
@@ -537,7 +535,6 @@ function getSnapshot(allowWallpaperCache = false): BrowserStateSnapshot {
     hasGeminiApiKey: store.hasGeminiApiKey(),
     researchFolders: store.getResearchFolders(),
     offlinePages: persisted.offlinePages,
-    cloudSync: cloudSyncManager?.getState(),
     systemSpecs: getSystemSpecsProfile(persisted.settings),
     isCinematicFullscreen: Boolean(fullscreenTabId),
     restoreTabsPrompt: sessionRestoreTabs.length > 0 ? sessionRestoreTabs : undefined,
@@ -2601,35 +2598,6 @@ function registerIpcHandlers(): void {
       .catch(() => {});
   });
 
-  // Cloud Sync & Browser Profile Auth (Isolated from webpage cookies)
-  ipcMain.handle('cloud:get-state', () => cloudSyncManager?.getState() ?? null);
-  ipcMain.handle('cloud:sign-in-oauth', async (_e, provider: 'google' | 'apple') => {
-    if (!cloudSyncManager) return { ok: false, error: 'Cloud sync not initialized.' };
-    return cloudSyncManager.signInWithOAuth(provider);
-  });
-  ipcMain.handle('cloud:sign-in-email', async (_e, email: string, password: string) => {
-    if (!cloudSyncManager) return { ok: false, error: 'Cloud sync not initialized.' };
-    return cloudSyncManager.signInWithEmail(email, password);
-  });
-  ipcMain.handle(
-    'cloud:sign-up-email',
-    async (_e, email: string, password: string, displayName?: string) => {
-      if (!cloudSyncManager) return { ok: false, error: 'Cloud sync not initialized.' };
-      return cloudSyncManager.signUpWithEmail(email, password, displayName);
-    }
-  );
-  ipcMain.handle('cloud:sign-out', async () => {
-    await cloudSyncManager?.signOut();
-  });
-  ipcMain.handle('cloud:set-passphrase', (_e, passphrase: string) => {
-    if (!cloudSyncManager) return { ok: false, error: 'Cloud sync not initialized.' };
-    return cloudSyncManager.setEncryptionPassphrase(passphrase);
-  });
-  ipcMain.handle('cloud:sync-now', async () => {
-    if (!cloudSyncManager) return { ok: false, error: 'Cloud sync not initialized.' };
-    return cloudSyncManager.syncNow();
-  });
-
   ipcMain.handle('system:get-specs', () => getSystemSpecsProfile(store.getData().settings));
   ipcMain.handle('system:set-edition', (_e, edition: AppEdition) => {
     store.updateSettings(getEditionSettingsPatch(edition));
@@ -4166,14 +4134,6 @@ app.whenReady().then(async () => {
   if (installerEdition && !store.getData().settings.editionChosen) {
     store.updateSettings(getEditionSettingsPatch(installerEdition));
   }
-  cloudSyncManager = new CloudSyncManager(store, broadcastState, () => {
-    if (mainWindow && !mainWindow.isDestroyed()) {
-      if (mainWindow.isMinimized()) mainWindow.restore();
-      mainWindow.focus();
-    }
-  });
-  store.setOnLocalMutation(() => cloudSyncManager?.notifyLocalMutation());
-  await cloudSyncManager.init().catch(() => {});
   securityEngine = new KattabommanEngine(path.join(app.getPath('userData'), 'retinax-vault'), {
     sealAsync: async (raw) => {
       if (process.platform === 'linux' && safeStorage.getSelectedStorageBackend?.() === 'basic_text') {

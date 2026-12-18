@@ -571,28 +571,6 @@ export interface ChatRoomState {
 }
 
 export type SyncStatus = 'signed-out' | 'idle' | 'syncing' | 'offline' | 'error';
-export type CloudAuthProvider = 'google' | 'apple' | 'email';
-
-export interface CloudSyncAccount {
-  userId: string;
-  email: string | null;
-  displayName: string;
-  avatarUrl?: string | null;
-  provider: CloudAuthProvider;
-  isPrivateRelay?: boolean;
-  signedInAt: number;
-}
-
-export interface CloudSyncState {
-  configured: boolean;
-  status: SyncStatus;
-  account: CloudSyncAccount | null;
-  hasEncryptionPassphrase: boolean;
-  lastSyncedAt: number | null;
-  lastError?: string | null;
-  pendingChanges: number;
-}
-
 export interface SyncTombstone {
   entityType: 'bookmark' | 'researchFolder' | 'researchClip' | 'offlinePage';
   id: string;
@@ -624,7 +602,6 @@ export interface BrowserStateSnapshot {
   hasGeminiApiKey?: boolean;
   researchFolders?: ResearchFolder[];
   offlinePages?: OfflinePageEntry[];
-  cloudSync?: CloudSyncState;
   systemSpecs?: SystemSpecsProfile;
   isCinematicFullscreen?: boolean;
   restoreTabsPrompt?: SavedSessionTab[];

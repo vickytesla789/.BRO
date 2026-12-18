@@ -509,7 +509,6 @@ export const App: React.FC = () => {
         containers={state.containers}
         activeContainer={activeContainer}
         profiles={state.profiles}
-        cloudSync={state.cloudSync}
         researchFolders={state.researchFolders ?? []}
         bookmarks={state.bookmarks}
         frequentSearches={state.frequentSearches}
