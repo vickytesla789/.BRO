@@ -1,6 +1,6 @@
 {
   "name": "retina-browser",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "author": ".BROWSER Team",
   "description": ".BROWSER — security-first desktop browser with Kattabomman Vault, Containers, Tab Groups, and Mesh Hub",
   "main": "dist-electron/electron/main.js",
@@ -44,6 +44,7 @@
       "icon": "build/icon.ico"
     },
     "nsis": {
+      "artifactName": "BROWSER-Setup-${version}.${ext}",
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "license": "LICENSE",
