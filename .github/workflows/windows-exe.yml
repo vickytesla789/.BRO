@@ -41,9 +41,12 @@ jobs:
         uses: actions/upload-artifact@v6
         with:
           name: dot-browser-windows-installer
+          include-hidden-files: true
           path: |
             release/*.exe
+            release/.*.exe
             release/*.exe.blockmap
+            release/.*.exe.blockmap
             release/latest.yml
 
       - name: Publish to GitHub Release (on v* tag)
@@ -52,5 +55,7 @@ jobs:
         with:
           files: |
             release/*.exe
+            release/.*.exe
             release/*.exe.blockmap
+            release/.*.exe.blockmap
             release/latest.yml
