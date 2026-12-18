@@ -139,6 +139,8 @@ const DEFAULT_SETTINGS: BrowserSettings = {
   graphicsAcceleration: true,
   enhanceVideos: false,
   autoCheckUpdates: true,
+  downloadUpdatesOnMetered: false,
+  updateWhenIdle: false,
   searchSuggestionsEnabled: true,
   mediaEngine: {
     enabled: false,

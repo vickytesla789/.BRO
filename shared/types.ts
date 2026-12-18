@@ -467,6 +467,8 @@ export interface BrowserSettings {
   graphicsAcceleration: boolean;
   enhanceVideos: boolean;
   autoCheckUpdates: boolean;
+  downloadUpdatesOnMetered?: boolean;
+  updateWhenIdle?: boolean;
   searchSuggestionsEnabled: boolean;
   appEdition?: AppEdition;
   editionChosen?: boolean;
@@ -577,6 +579,27 @@ export interface SyncTombstone {
   deletedAt: number;
 }
 
+export type UpdatePhase =
+  | 'idle'
+  | 'checking'
+  | 'available'
+  | 'downloading'
+  | 'downloaded'
+  | 'up-to-date'
+  | 'error';
+
+export interface UpdateStatusState {
+  phase: UpdatePhase;
+  currentVersion: string;
+  latestVersion?: string;
+  progressPercent?: number;
+  bytesPerSecond?: number;
+  transferredBytes?: number;
+  totalBytes?: number;
+  checkedAt?: number;
+  error?: string;
+}
+
 export interface BrowserStateSnapshot {
   tabs: TabInfo[];
   groups: TabGroup[];
@@ -607,6 +630,7 @@ export interface BrowserStateSnapshot {
   restoreTabsPrompt?: SavedSessionTab[];
   familySafety?: FamilySafetyView;
   screenTimeLocked?: { childId: string; childName: string; message: string } | null;
+  updateStatus?: UpdateStatusState;
   settings: BrowserSettings;
 }
 

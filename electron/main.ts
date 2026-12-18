@@ -43,7 +43,8 @@ import {
   TabGroupColor,
   TabIncursionState,
   TabInfo,
-  TabSearchResult
+  TabSearchResult,
+  UpdateStatusState
 } from '../shared/types';
 import { EncryptedChatStub } from './chatStub';
 import { GhostWindowManager } from './ghostManager';
@@ -546,12 +547,20 @@ function getSnapshot(allowWallpaperCache = false): BrowserStateSnapshot {
       lanConnectedTarget: familyLanSync?.getConnectedTarget() || ''
     },
     screenTimeLocked: store.getScreenTimeLockState(),
+    updateStatus: currentUpdateStatus,
     settings: settingsOut
   };
 }
 
 let broadcastTimer: NodeJS.Timeout | null = null;
 let lastBroadcastAt = 0;
+
+let currentUpdateStatus: UpdateStatusState = {
+  phase: 'idle',
+  currentVersion: app.getVersion()
+};
+let lastUpdateProgressAt = 0;
+let lastUpdateProgressPct = -1;
 
 function flushBroadcastState(): void {
   if (broadcastTimer) {
@@ -3470,26 +3479,78 @@ function registerIpcHandlers(): void {
 
   ipcMain.handle('system:check-updates', async () => {
     if (!app.isPackaged) {
+      const checkedAt = Date.now();
+      currentUpdateStatus = {
+        phase: 'up-to-date',
+        currentVersion: app.getVersion(),
+        latestVersion: app.getVersion(),
+        checkedAt
+      };
+      broadcastState();
+      return {
+        upToDate: true,
+        latestVersion: app.getVersion(),
+        checkedAt
+      };
+    }
+    try {
+      currentUpdateStatus = {
+        phase: 'checking',
+        currentVersion: app.getVersion(),
+        checkedAt: Date.now()
+      };
+      broadcastState();
+      const result = await autoUpdater.checkForUpdates();
+      const latest = result?.updateInfo?.version || app.getVersion();
+      const checkedAt = Date.now();
+      if (latest === app.getVersion() && currentUpdateStatus.phase === 'checking') {
+        currentUpdateStatus = {
+          phase: 'up-to-date',
+          currentVersion: app.getVersion(),
+          latestVersion: latest,
+          checkedAt
+        };
+        broadcastState();
+      }
+      return {
+        upToDate: latest === app.getVersion(),
+        latestVersion: latest,
+        checkedAt
+      };
+    } catch (err: any) {
+      currentUpdateStatus = {
+        phase: 'error',
+        currentVersion: app.getVersion(),
+        error: err?.message || 'Unable to check for updates',
+        checkedAt: Date.now()
+      };
+      broadcastState();
       return {
         upToDate: true,
         latestVersion: app.getVersion(),
         checkedAt: Date.now()
       };
     }
+  });
+
+  ipcMain.handle('system:download-update', async () => {
+    if (!app.isPackaged) return;
     try {
-      const result = await autoUpdater.checkForUpdates();
-      const latest = result?.updateInfo?.version || app.getVersion();
-      return {
-        upToDate: latest === app.getVersion(),
-        latestVersion: latest,
-        checkedAt: Date.now()
+      await autoUpdater.downloadUpdate();
+    } catch (err: any) {
+      currentUpdateStatus = {
+        ...currentUpdateStatus,
+        phase: 'error',
+        error: err?.message || 'Failed to download update'
       };
-    } catch {
-      return {
-        upToDate: true,
-        latestVersion: app.getVersion(),
-        checkedAt: Date.now()
-      };
+      broadcastState();
+    }
+  });
+
+  ipcMain.handle('system:install-update', () => {
+    if (!app.isPackaged) return;
+    if (currentUpdateStatus.phase === 'downloaded') {
+      autoUpdater.quitAndInstall();
     }
   });
 
@@ -4249,7 +4310,25 @@ app.whenReady().then(async () => {
   if (app.isPackaged) {
     autoUpdater.autoDownload = true;
     autoUpdater.autoInstallOnAppQuit = true;
+    autoUpdater.on('checking-for-update', () => {
+      currentUpdateStatus = {
+        phase: 'checking',
+        currentVersion: app.getVersion(),
+        checkedAt: Date.now()
+      };
+      broadcastState();
+    });
     autoUpdater.on('update-available', (info) => {
+      lastUpdateProgressAt = 0;
+      lastUpdateProgressPct = 0;
+      currentUpdateStatus = {
+        phase: 'downloading',
+        currentVersion: app.getVersion(),
+        latestVersion: info.version,
+        progressPercent: 0,
+        checkedAt: Date.now()
+      };
+      broadcastState();
       dynamicIsland?.show({
         id: `upd-avail-${Date.now()}`,
         title: `Update Available (v${info.version})`,
@@ -4259,7 +4338,37 @@ app.whenReady().then(async () => {
         createdAt: Date.now()
       });
     });
+    autoUpdater.on('download-progress', (progress) => {
+      const pct = Math.max(0, Math.min(100, Math.round(progress.percent || 0)));
+      const now = Date.now();
+      if (pct !== 100 && pct === lastUpdateProgressPct && now - lastUpdateProgressAt < 500) {
+        return;
+      }
+      if (pct !== 100 && now - lastUpdateProgressAt < 350 && Math.abs(pct - lastUpdateProgressPct) < 2) {
+        return;
+      }
+      lastUpdateProgressAt = now;
+      lastUpdateProgressPct = pct;
+      currentUpdateStatus = {
+        ...currentUpdateStatus,
+        phase: 'downloading',
+        currentVersion: app.getVersion(),
+        progressPercent: pct,
+        bytesPerSecond: progress.bytesPerSecond,
+        transferredBytes: progress.transferred,
+        totalBytes: progress.total
+      };
+      broadcastState();
+    });
     autoUpdater.on('update-downloaded', (info) => {
+      currentUpdateStatus = {
+        phase: 'downloaded',
+        currentVersion: app.getVersion(),
+        latestVersion: info.version,
+        progressPercent: 100,
+        checkedAt: Date.now()
+      };
+      broadcastState();
       dynamicIsland?.show({
         id: `upd-ready-${Date.now()}`,
         title: `Update Ready (v${info.version})`,
@@ -4269,7 +4378,24 @@ app.whenReady().then(async () => {
         createdAt: Date.now()
       });
     });
-    autoUpdater.on('error', () => {});
+    autoUpdater.on('update-not-available', (info) => {
+      currentUpdateStatus = {
+        phase: 'up-to-date',
+        currentVersion: app.getVersion(),
+        latestVersion: info?.version || app.getVersion(),
+        checkedAt: Date.now()
+      };
+      broadcastState();
+    });
+    autoUpdater.on('error', (err) => {
+      currentUpdateStatus = {
+        phase: 'error',
+        currentVersion: app.getVersion(),
+        error: err?.message || 'Update check failed',
+        checkedAt: Date.now()
+      };
+      broadcastState();
+    });
     if (store.getData().settings.autoCheckUpdates !== false) {
       setTimeout(() => {
         autoUpdater.checkForUpdatesAndNotify().catch(() => {});
@@ -4284,6 +4410,14 @@ app.whenReady().then(async () => {
       suspendInactiveTabs();
       if (sleepTick % 2 === 0 && store.tickChildScreenTime()) {
         broadcastState();
+      }
+      if (
+        app.isPackaged &&
+        store.getData().settings.updateWhenIdle &&
+        currentUpdateStatus.phase === 'downloaded' &&
+        powerMonitor.getSystemIdleTime() >= 120
+      ) {
+        autoUpdater.quitAndInstall();
       }
     }, 30_000);
     sleepTimer.unref();

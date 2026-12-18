@@ -742,6 +742,7 @@ export const App: React.FC = () => {
           downloadsCount={state.downloads.length}
           familySafety={state.familySafety}
           hasGeminiApiKey={Boolean(state.hasGeminiApiKey)}
+          updateStatus={state.updateStatus}
           initialSection={settingsInitialSection}
           onOpenPasswords={() => setPasswordsOpen(true)}
           onOpenGhost={() => setGhostCreateModalOpen(true)}

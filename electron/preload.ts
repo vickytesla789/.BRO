@@ -162,6 +162,8 @@ export interface SafariAPI {
   openSystemProxySettings: () => void;
   getAboutInfo: () => Promise<BrowserAboutInfo>;
   checkForUpdates: () => Promise<{ upToDate: boolean; latestVersion: string; checkedAt: number }>;
+  downloadUpdate: () => Promise<void>;
+  installUpdate: () => Promise<void>;
   getSearchSuggestions: (query: string) => Promise<string[]>;
   savePassword: (origin: string, username: string, password: string) => Promise<void>;
   deletePassword: (id: string) => Promise<void>;
@@ -381,6 +383,8 @@ const api: SafariAPI = {
   openSystemProxySettings: () => ipcRenderer.send('system:open-proxy'),
   getAboutInfo: () => ipcRenderer.invoke('system:about-info'),
   checkForUpdates: () => ipcRenderer.invoke('system:check-updates'),
+  downloadUpdate: () => ipcRenderer.invoke('system:download-update'),
+  installUpdate: () => ipcRenderer.invoke('system:install-update'),
   getSearchSuggestions: (query) => ipcRenderer.invoke('search:suggestions', query),
   savePassword: (origin, username, password) => ipcRenderer.invoke('passwords:save', origin, username, password),
   deletePassword: (id) => ipcRenderer.invoke('passwords:delete', id),

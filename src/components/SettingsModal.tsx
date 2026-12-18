@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import {
   Accessibility,
+  AlertCircle,
   Ban,
+  CheckCircle2,
   Download,
   Eye,
   EyeOff,
@@ -16,6 +18,7 @@ import {
   Lock,
   Palette,
   Puzzle,
+  RefreshCw,
   RotateCcw,
   Shield,
   ShieldAlert,
@@ -44,7 +47,8 @@ import {
   SitePermissionEntry,
   SystemSpecsProfile,
   TabBarStyle,
-  ThemeMode
+  ThemeMode,
+  UpdateStatusState
 } from '../../shared/types';
 import { getAccessiblePalette } from '../utils/contrastEngine';
 import { DotBrandIcon } from './DotBrandIcon';
@@ -95,6 +99,7 @@ interface SettingsModalProps {
   downloadsCount: number;
   familySafety?: FamilySafetyView;
   hasGeminiApiKey?: boolean;
+  updateStatus?: UpdateStatusState;
   initialSection?: SettingsSectionId;
   onOpenPasswords: () => void;
   onOpenGhost: () => void;
@@ -112,6 +117,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   downloadsCount,
   familySafety,
   hasGeminiApiKey = false,
+  updateStatus,
   initialSection = 'appearance',
   onOpenPasswords,
   onOpenGhost,
@@ -143,7 +149,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [showAddLanguages, setShowAddLanguages] = useState(false);
   const [pendingDownloadLang, setPendingDownloadLang] = useState<{ code: string; name: string; size: string } | null>(null);
   const [aboutInfo, setAboutInfo] = useState<BrowserAboutInfo | null>(null);
-  const [updateStatus, setUpdateStatus] = useState<string>('');
+  const [manualCheckBusy, setManualCheckBusy] = useState(false);
   const [lockPinDraft, setLockPinDraft] = useState('');
   const [showLockPinDraft, setShowLockPinDraft] = useState(false);
   const [oldPinDraft, setOldPinDraft] = useState('');
@@ -3187,43 +3193,167 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </div>
             )}
 
-            {activeSection === 'about' && (
+            {activeSection === 'about' && (() => {
+              const liveUpdate: UpdateStatusState = updateStatus ?? {
+                phase: 'idle',
+                currentVersion: aboutInfo?.appVersion ?? '2.1.0'
+              };
+              const isChecking = manualCheckBusy || liveUpdate.phase === 'checking';
+              const isDownloading = liveUpdate.phase === 'available' || liveUpdate.phase === 'downloading';
+              const isDownloaded = liveUpdate.phase === 'downloaded';
+              const isError = liveUpdate.phase === 'error';
+              const pct = Math.max(0, Math.min(100, liveUpdate.progressPercent ?? 0));
+              const archLabel = aboutInfo?.arch === 'x64' ? '64-bit' : aboutInfo?.arch ?? '64-bit';
+
+              const runUpdateCheck = async () => {
+                setManualCheckBusy(true);
+                try {
+                  await window.safariAPI.checkForUpdates();
+                } finally {
+                  setManualCheckBusy(false);
+                }
+              };
+
+              return (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-                <div className="glass-card" style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 10 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                      <DotBrandIcon size={42} />
-                      <div>
-                        <div style={{ fontSize: 18, fontWeight: 700 }}>.BROWSER</div>
-                        <div style={{ fontSize: 12.5, color: 'var(--text-secondary)' }}>
-                          Version {aboutInfo?.appVersion ?? '0.2.0'} • Viyana Glass UI
-                        </div>
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      className="pill-btn primary"
-                      onClick={async () => {
-                        setUpdateStatus('Checking for updates...');
-                        const res = await window.safariAPI.checkForUpdates();
-                        setUpdateStatus(
-                          res.upToDate
-                            ? `.BROWSER v${res.latestVersion} is up to date (Checked ${new Date(res.checkedAt).toLocaleTimeString()})`
-                            : `Update available: v${res.latestVersion}`
-                        );
-                      }}
-                    >
-                      Check for Update
-                    </button>
+                <div style={{ fontSize: 18, fontWeight: 700, paddingLeft: 2 }}>About</div>
+                <div className="glass-card" style={{ padding: 18, display: 'flex', flexDirection: 'column', gap: 14 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                    <DotBrandIcon size={38} />
+                    <div style={{ fontSize: 17, fontWeight: 700 }}>.BROWSER</div>
                   </div>
 
-                  {updateStatus && (
-                    <div style={{ fontSize: 12, color: 'var(--shield-green)', fontWeight: 600 }}>
-                      {updateStatus}
+                  {/* Live Update Status Row */}
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
+                    <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
+                      <div style={{ marginTop: 2 }}>
+                        {isChecking || isDownloading ? (
+                          <RefreshCw size={18} className="dot-spin" style={{ color: 'var(--accent)' }} />
+                        ) : isError ? (
+                          <AlertCircle size={18} style={{ color: '#ff5f57' }} />
+                        ) : (
+                          <CheckCircle2 size={18} style={{ color: 'var(--shield-green)' }} />
+                        )}
+                      </div>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+                        <div style={{ fontSize: 14, fontWeight: 600 }}>
+                          {isChecking
+                            ? 'Checking for updates...'
+                            : isDownloading
+                            ? `Updating .BROWSER (${pct}%)`
+                            : isDownloaded
+                            ? `Restart .BROWSER to apply update (v${liveUpdate.latestVersion ?? ''})`
+                            : isError
+                            ? `Update check failed${liveUpdate.error ? `: ${liveUpdate.error}` : ''}`
+                            : `.BROWSER is up to date`}
+                        </div>
+                        <div style={{ fontSize: 12.5, color: 'var(--text-secondary)' }}>
+                          Version {aboutInfo?.appVersion ?? liveUpdate.currentVersion} (Official build) ({archLabel})
+                          {aboutInfo?.chromiumVersion ? ` • Chromium ${aboutInfo.chromiumVersion}` : ''}
+                        </div>
+                        {liveUpdate.checkedAt && !isChecking && !isDownloading && (
+                          <div style={{ fontSize: 11.5, color: 'var(--text-secondary)' }}>
+                            Last checked {new Date(liveUpdate.checkedAt).toLocaleTimeString()}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      {isDownloaded ? (
+                        <button
+                          type="button"
+                          className="pill-btn primary"
+                          onClick={() => window.safariAPI.installUpdate()}
+                        >
+                          Restart
+                        </button>
+                      ) : !isDownloading ? (
+                        <button
+                          type="button"
+                          className="pill-btn primary"
+                          disabled={isChecking}
+                          onClick={runUpdateCheck}
+                        >
+                          {isError ? 'Retry' : 'Check for updates'}
+                        </button>
+                      ) : null}
+                    </div>
+                  </div>
+
+                  {isDownloading && (
+                    <div
+                      style={{
+                        width: '100%',
+                        height: 6,
+                        borderRadius: 999,
+                        background: 'var(--border-subtle)',
+                        overflow: 'hidden'
+                      }}
+                    >
+                      <div
+                        style={{
+                          width: `${pct}%`,
+                          height: '100%',
+                          background: 'var(--accent)',
+                          borderRadius: 999,
+                          transition: 'width 0.25s ease'
+                        }}
+                      />
                     </div>
                   )}
 
-                  <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 13, paddingTop: 4 }}>
+                  <div style={{ height: 1, background: 'var(--border-subtle)' }} />
+
+                  {/* Download Updates over metered connections */}
+                  <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, cursor: 'pointer' }}>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                      <span style={{ fontSize: 13.5, fontWeight: 500 }}>Download Updates over metered connections</span>
+                      <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+                        Automatically download updates over metered networks (for example, mobile network) and apply them on browser restart. Charges may apply.
+                      </span>
+                    </div>
+                    <input
+                      type="checkbox"
+                      checked={Boolean(settings.downloadUpdatesOnMetered)}
+                      onChange={(e) => update({ downloadUpdatesOnMetered: e.target.checked })}
+                    />
+                  </label>
+
+                  <div style={{ height: 1, background: 'var(--border-subtle)' }} />
+
+                  {/* Update when idle */}
+                  <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, cursor: 'pointer' }}>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                        <span style={{ fontSize: 13.5, fontWeight: 500 }}>Update when idle</span>
+                        <span
+                          style={{
+                            fontSize: 11,
+                            fontWeight: 600,
+                            padding: '1px 7px',
+                            borderRadius: 999,
+                            background: 'var(--border-subtle)',
+                            color: 'var(--text-secondary)'
+                          }}
+                        >
+                          Preview
+                        </span>
+                      </div>
+                      <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+                        Automatically restart .BROWSER to apply updates while you&apos;re away. .BROWSER will restore your tabs.
+                      </span>
+                    </div>
+                    <input
+                      type="checkbox"
+                      checked={Boolean(settings.updateWhenIdle)}
+                      onChange={(e) => update({ updateWhenIdle: e.target.checked })}
+                    />
+                  </label>
+
+                  <div style={{ height: 1, background: 'var(--border-subtle)' }} />
+
+                  <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 13, cursor: 'pointer' }}>
                     <span>Automatically check for browser updates</span>
                     <input
                       type="checkbox"
@@ -3231,6 +3361,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       onChange={(e) => update({ autoCheckUpdates: e.target.checked })}
                     />
                   </label>
+                </div>
+
+                <div style={{ fontSize: 12, color: 'var(--text-secondary)', paddingLeft: 2 }}>
+                  This browser is made possible by the Chromium open source project and other open source software.
                 </div>
 
                 {/* Mandatory Technical & Engine Details */}
@@ -3260,7 +3394,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   </div>
                 </div>
               </div>
-            )}
+              );
+            })()}
           </div>
         </div>
       </div>

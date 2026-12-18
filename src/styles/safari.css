@@ -855,3 +855,16 @@ input {
 .pill-btn.primary:hover {
   filter: brightness(1.06);
 }
+
+@keyframes dotSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.dot-spin {
+  animation: dotSpin 1s linear infinite;
+}
