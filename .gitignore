@@ -1,0 +1,12 @@
+node_modules/
+dist/
+dist-electron/
+release/
+out/
+*.log
+*.rtxvault
+.env
+build/certs/
+.DS_Store
+Thumbs.db
+.idea/

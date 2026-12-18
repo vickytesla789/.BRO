@@ -1,0 +1,85 @@
+{
+  "name": "retina-browser",
+  "version": "0.2.0",
+  "author": ".BROWSER Team",
+  "description": ".BROWSER — security-first desktop browser with Kattabomman Vault, Containers, Tab Groups, and Mesh Hub",
+  "main": "dist-electron/electron/main.js",
+  "scripts": {
+    "dev:renderer": "vite",
+    "dev:main": "tsc -p tsconfig.main.json --watch",
+    "dev:electron": "wait-on http://localhost:5173 dist-electron/electron/main.js && electron . --dev",
+    "dev": "concurrently -k \"npm run dev:renderer\" \"npm run dev:main\" \"npm run dev:electron\"",
+    "build:renderer": "vite build",
+    "build:main": "tsc -p tsconfig.main.json",
+    "build": "npm run build:renderer && npm run build:main",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.main.json --noEmit",
+    "start": "node scripts/smart-start.mjs",
+    "start:rebuild": "npm run build && node scripts/smart-start.mjs",
+    "dist:win": "node scripts/build-win.mjs"
+  },
+  "build": {
+    "appId": "com.retinax.browser",
+    "productName": ".BROWSER",
+    "directories": {
+      "output": "release"
+    },
+    "asar": true,
+    "afterPack": "./dist-electron/scripts/hardenBuild.js",
+    "files": [
+      "dist/**/*",
+      "dist-electron/**/*",
+      "build/**/*"
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "build/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "license": "LICENSE",
+      "createDesktopShortcut": false,
+      "createStartMenuShortcut": true,
+      "shortcutName": ".BROWSER",
+      "include": "build/installer.nsh"
+    },
+    "mac": {
+      "target": "dmg",
+      "icon": "build/icon.png"
+    },
+    "linux": {
+      "target": "AppImage",
+      "icon": "build/icon.png"
+    }
+  },
+  "dependencies": {
+    "@capacitor/android": "^6.2.4",
+    "@capacitor/core": "^6.2.4",
+    "@noble/post-quantum": "^0.7.1",
+    "@supabase/supabase-js": "^2.120.0",
+    "bonjour-service": "^1.4.4",
+    "libsodium-wrappers-sumo": "^0.8.4",
+    "lucide-react": "^0.511.0",
+    "pdf-lib": "^1.17.1",
+    "pdfjs-dist": "^6.5.438",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "ws": "^8.23.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.2.4",
+    "@electron/fuses": "^2.1.3",
+    "@types/libsodium-wrappers": "^0.7.14",
+    "@types/node": "^22.15.0",
+    "@types/react": "^19.1.2",
+    "@types/react-dom": "^19.1.2",
+    "@types/ws": "^8.18.2",
+    "@vitejs/plugin-react": "^4.4.1",
+    "concurrently": "^9.1.2",
+    "electron": "38.8.6",
+    "electron-builder": "^26.18.0",
+    "typescript": "^5.8.3",
+    "vite": "^6.3.5",
+    "wait-on": "^8.0.3"
+  }
+}
