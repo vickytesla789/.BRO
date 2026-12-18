@@ -118,19 +118,23 @@ Function EditionSelectPageLeave
 FunctionEnd
 
 !macro customInstall
-  FileOpen $0 "$INSTDIR\edition.json" w
-  ${If} $ChosenEdition == "minimal"
-    FileWrite $0 '{"edition":"minimal"}'
-  ${Else}
-    FileWrite $0 '{"edition":"full"}'
-  ${EndIf}
-  FileClose $0
+  ${IfNot} ${Silent}
+    FileOpen $0 "$INSTDIR\edition.json" w
+    ${If} $ChosenEdition == "minimal"
+      FileWrite $0 '{"edition":"minimal"}'
+    ${Else}
+      FileWrite $0 '{"edition":"full"}'
+    ${EndIf}
+    FileClose $0
 
-  ${If} $CreateDesktop == "1"
-    CreateShortCut "$DESKTOP\.BROWSER.lnk" "$INSTDIR\${APP_EXECUTABLE_FILENAME}"
+    ${If} $CreateDesktop == "1"
+      CreateShortCut "$DESKTOP\.BROWSER.lnk" "$INSTDIR\${APP_EXECUTABLE_FILENAME}"
+    ${EndIf}
   ${EndIf}
 !macroend
 
 !macro customUnInstall
-  Delete "$DESKTOP\.BROWSER.lnk"
+  ${IfNot} ${Silent}
+    Delete "$DESKTOP\.BROWSER.lnk"
+  ${EndIf}
 !macroend
