@@ -1,6 +1,6 @@
 {
   "name": "retina-browser",
-  "version": "2.1.0",
+  "version": "2.1.1",
   "author": ".BROWSER Team",
   "description": ".BROWSER — security-first desktop browser with Kattabomman Vault, Containers, Tab Groups, and Mesh Hub",
   "main": "dist-electron/electron/main.js",
