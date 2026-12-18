@@ -15,7 +15,8 @@
     "typecheck": "tsc --noEmit && tsc -p tsconfig.main.json --noEmit",
     "start": "node scripts/smart-start.mjs",
     "start:rebuild": "npm run build && node scripts/smart-start.mjs",
-    "dist:win": "node scripts/build-win.mjs"
+    "dist:win": "node scripts/build-win.mjs",
+    "android:sync": "npm run build:renderer && npx cap sync android"
   },
   "build": {
     "appId": "com.retinax.browser",
