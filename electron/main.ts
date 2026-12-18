@@ -85,6 +85,7 @@ import {
 } from './systemProfile';
 import { assertTrustedSender, installRuntimeSecurityGuard } from './runtimeGuard';
 import { BrowserStore } from './store';
+import { autoUpdater } from 'electron-updater';
 
 interface ManagedTab {
   info: TabInfo;
@@ -3467,11 +3468,30 @@ function registerIpcHandlers(): void {
     arch: process.arch
   }));
 
-  ipcMain.handle('system:check-updates', () => ({
-    upToDate: true,
-    latestVersion: app.getVersion(),
-    checkedAt: Date.now()
-  }));
+  ipcMain.handle('system:check-updates', async () => {
+    if (!app.isPackaged) {
+      return {
+        upToDate: true,
+        latestVersion: app.getVersion(),
+        checkedAt: Date.now()
+      };
+    }
+    try {
+      const result = await autoUpdater.checkForUpdates();
+      const latest = result?.updateInfo?.version || app.getVersion();
+      return {
+        upToDate: latest === app.getVersion(),
+        latestVersion: latest,
+        checkedAt: Date.now()
+      };
+    } catch {
+      return {
+        upToDate: true,
+        latestVersion: app.getVersion(),
+        checkedAt: Date.now()
+      };
+    }
+  });
 
   ipcMain.handle('search:suggestions', async (_e, query: string): Promise<string[]> => {
     return fetchSearchSuggestions(query);
@@ -4225,6 +4245,37 @@ app.whenReady().then(async () => {
   registerIpcHandlers();
   createWindow();
   registerShortcuts();
+
+  if (app.isPackaged) {
+    autoUpdater.autoDownload = true;
+    autoUpdater.autoInstallOnAppQuit = true;
+    autoUpdater.on('update-available', (info) => {
+      dynamicIsland?.show({
+        id: `upd-avail-${Date.now()}`,
+        title: `Update Available (v${info.version})`,
+        body: 'Downloading update in the background...',
+        source: '.BROWSER Updater',
+        kind: 'info',
+        createdAt: Date.now()
+      });
+    });
+    autoUpdater.on('update-downloaded', (info) => {
+      dynamicIsland?.show({
+        id: `upd-ready-${Date.now()}`,
+        title: `Update Ready (v${info.version})`,
+        body: 'Restart .BROWSER to install the new version.',
+        source: '.BROWSER Updater',
+        kind: 'info',
+        createdAt: Date.now()
+      });
+    });
+    autoUpdater.on('error', () => {});
+    if (store.getData().settings.autoCheckUpdates !== false) {
+      setTimeout(() => {
+        autoUpdater.checkForUpdatesAndNotify().catch(() => {});
+      }, 5000).unref();
+    }
+  }
 
   let sleepTick = 0;
   const startBackgroundTimers = () => {
