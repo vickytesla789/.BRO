@@ -185,6 +185,7 @@ export interface TabInfo {
   canGoBack: boolean;
   canGoForward: boolean;
   isPinned: boolean;
+  pinnedUrl?: string;
   isPrivate: boolean;
   isMuted: boolean;
   isAudible: boolean;
@@ -600,6 +601,15 @@ export interface UpdateStatusState {
   error?: string;
 }
 
+export interface PendingTabRedirectRequest {
+  id: string;
+  sourceTabId: string;
+  sourceHost: string;
+  targetUrl: string;
+  targetHost: string;
+  createdAt: number;
+}
+
 export interface BrowserStateSnapshot {
   tabs: TabInfo[];
   groups: TabGroup[];
@@ -630,6 +640,7 @@ export interface BrowserStateSnapshot {
   restoreTabsPrompt?: SavedSessionTab[];
   familySafety?: FamilySafetyView;
   screenTimeLocked?: { childId: string; childName: string; message: string } | null;
+  pendingTabRedirect?: PendingTabRedirectRequest | null;
   updateStatus?: UpdateStatusState;
   settings: BrowserSettings;
 }

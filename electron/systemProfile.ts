@@ -81,7 +81,17 @@ export function computeResourceLimits(edition: AppEdition, tier: HardwareTier): 
   };
 }
 
+let cachedSpecs: SystemSpecsProfile | null = null;
+let cachedSpecsAt = 0;
+let cachedSpecsKey = '';
+
 export function getSystemSpecsProfile(settings?: BrowserSettings): SystemSpecsProfile {
+  const cacheKey = `${settings?.appEdition ?? ''}:${Boolean(settings?.editionChosen)}`;
+  const now = Date.now();
+  if (cachedSpecs && cachedSpecsKey === cacheKey && now - cachedSpecsAt < 30_000) {
+    return cachedSpecs;
+  }
+
   const totalRamGb = round1(os.totalmem() / (1024 ** 3));
   const freeRamGb = round1(os.freemem() / (1024 ** 3));
   const cpus = os.cpus();
@@ -107,7 +117,7 @@ export function getSystemSpecsProfile(settings?: BrowserSettings): SystemSpecsPr
   const activeEdition: AppEdition =
     settings?.appEdition ?? installerFlag ?? recommendedEdition;
 
-  return {
+  cachedSpecs = {
     totalRamGb,
     freeRamGb,
     cpuCores,
@@ -120,6 +130,9 @@ export function getSystemSpecsProfile(settings?: BrowserSettings): SystemSpecsPr
     editionChosen,
     limits: computeResourceLimits(activeEdition, tier)
   };
+  cachedSpecsAt = now;
+  cachedSpecsKey = cacheKey;
+  return cachedSpecs;
 }
 
 /**

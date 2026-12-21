@@ -37,6 +37,7 @@ export const App: React.FC = () => {
   const [findOpen, setFindOpen] = useState(false);
   const [searchTabsOpen, setSearchTabsOpen] = useState(false);
   const [ghostCreateModalOpen, setGhostCreateModalOpen] = useState(false);
+  const [alwaysAllowRedirect, setAlwaysAllowRedirect] = useState(false);
   const [printOpen, setPrintOpen] = useState(false);
   const [screenshotOpen, setScreenshotOpen] = useState(false);
   const [vaultLocked, setVaultLocked] = useState(false);
@@ -312,6 +313,7 @@ export const App: React.FC = () => {
       showEditionModal ||
       exitConfirmCount !== null ||
       showRestorePrompt ||
+      Boolean(state.pendingTabRedirect) ||
       Boolean(state.screenTimeLocked);
 
     window.safariAPI.setLayoutMetrics({
@@ -335,6 +337,7 @@ export const App: React.FC = () => {
     showEditionModal,
     exitConfirmCount,
     showRestorePrompt,
+    state?.pendingTabRedirect?.id,
     state?.screenTimeLocked,
     state?.systemSpecs?.limits.disableGlassBlur,
     baseTopBarHeight,
@@ -702,6 +705,40 @@ export const App: React.FC = () => {
               }}
               onOpenTabOverview={() => setOverviewOpen(true)}
             />
+          ) : activeTab && (window as unknown as { __RETINA_MOBILE_BRIDGE__?: boolean }).__RETINA_MOBILE_BRIDGE__ ? (
+            <div style={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column', background: '#0e1117' }}>
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  padding: '6px 12px',
+                  fontSize: 12,
+                  background: 'rgba(255,255,255,0.06)',
+                  borderBottom: '1px solid var(--border-subtle)',
+                  color: 'var(--text-secondary)'
+                }}
+              >
+                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', marginRight: 8 }}>
+                  {activeTab.url}
+                </span>
+                <button
+                  type="button"
+                  className="pill-btn primary"
+                  style={{ flexShrink: 0, fontSize: 11.5, padding: '4px 10px' }}
+                  onClick={() => window.open(activeTab.url, '_blank', 'noopener,noreferrer')}
+                >
+                  Open Externally
+                </button>
+              </div>
+              <iframe
+                key={activeTab.id + ':' + activeTab.url}
+                src={activeTab.url}
+                title={activeTab.title}
+                style={{ flex: 1, width: '100%', border: 'none', background: '#ffffff' }}
+                sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
+              />
+            </div>
           ) : (
             <div style={{ width: '100%', height: '100%' }} />
           )}
@@ -986,6 +1023,77 @@ export const App: React.FC = () => {
           </button>
         </div>
       )}
+
+      {state.pendingTabRedirect && (() => {
+        const req = state.pendingTabRedirect!;
+        return (
+          <div className="modal-backdrop" style={{ zIndex: 9500 }}>
+            <div className="modal-panel glass-panel" style={{ maxWidth: 440, padding: 20, gap: 14 }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <div style={{ fontSize: 15.5, fontWeight: 700 }}>Allow website to open a new tab?</div>
+                <button
+                  type="button"
+                  className="icon-btn"
+                  onClick={() => {
+                    setAlwaysAllowRedirect(false);
+                    window.safariAPI.resolveTabRedirectPermission(req.id, false);
+                  }}
+                  title="Deny"
+                >
+                  <X size={15} />
+                </button>
+              </div>
+              <div style={{ fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.45 }}>
+                <strong>{req.sourceHost}</strong> is trying to open or redirect to another tab:
+              </div>
+              <div
+                className="glass-card"
+                style={{
+                  padding: '9px 12px',
+                  fontSize: 12,
+                  wordBreak: 'break-all',
+                  maxHeight: 84,
+                  overflowY: 'auto'
+                }}
+              >
+                <div style={{ fontWeight: 600, marginBottom: 2 }}>{req.targetHost}</div>
+                <div style={{ color: 'var(--text-secondary)' }}>{req.targetUrl}</div>
+              </div>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12.5, cursor: 'pointer' }}>
+                <input
+                  type="checkbox"
+                  checked={alwaysAllowRedirect}
+                  onChange={(e) => setAlwaysAllowRedirect(e.target.checked)}
+                />
+                <span>Always allow new tabs from <strong>{req.sourceHost}</strong> (this session)</span>
+              </label>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+                <button
+                  type="button"
+                  className="pill-btn"
+                  onClick={() => {
+                    setAlwaysAllowRedirect(false);
+                    window.safariAPI.resolveTabRedirectPermission(req.id, false);
+                  }}
+                >
+                  Deny
+                </button>
+                <button
+                  type="button"
+                  className="pill-btn primary"
+                  onClick={() => {
+                    const remember = alwaysAllowRedirect;
+                    setAlwaysAllowRedirect(false);
+                    window.safariAPI.resolveTabRedirectPermission(req.id, true, remember);
+                  }}
+                >
+                  Allow &amp; Open Tab
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       {lockedProfileId && (() => {
         const lockedProfile = state.profiles.find((p) => p.id === lockedProfileId);

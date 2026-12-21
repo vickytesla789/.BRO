@@ -48,6 +48,7 @@ export interface SafariAPI {
   moveTabToContainer: (tabId: string, containerId: string) => Promise<void>;
   openTabInGhost: (tabId: string) => Promise<void>;
   openTabInNewWindow: (tabId: string) => Promise<void>;
+  resolveTabRedirectPermission: (requestId: string, allow: boolean, alwaysAllowHost?: boolean) => Promise<void>;
   openSplitView: (tabId?: string) => Promise<void>;
   closeSplitView: () => Promise<void>;
   setSplitRatio: (ratio: number) => void;
@@ -258,6 +259,8 @@ const api: SafariAPI = {
   moveTabToContainer: (tabId, containerId) => ipcRenderer.invoke('tabs:move-container', tabId, containerId),
   openTabInGhost: (tabId) => ipcRenderer.invoke('tabs:open-in-ghost', tabId),
   openTabInNewWindow: (tabId) => ipcRenderer.invoke('tabs:open-in-new-window', tabId),
+  resolveTabRedirectPermission: (requestId, allow, alwaysAllowHost) =>
+    ipcRenderer.invoke('tabs:resolve-redirect-permission', requestId, allow, alwaysAllowHost),
   openSplitView: (tabId) => ipcRenderer.invoke('tabs:open-split', tabId),
   closeSplitView: () => ipcRenderer.invoke('tabs:close-split'),
   setSplitRatio: (ratio) => ipcRenderer.send('tabs:set-split-ratio', ratio),

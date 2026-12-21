@@ -133,7 +133,14 @@ function createInitialMobileState(): BrowserStateSnapshot {
       graphicsAcceleration: true,
       enhanceVideos: false,
       autoCheckUpdates: false,
+      downloadUpdatesOnMetered: false,
+      updateWhenIdle: false,
       searchSuggestionsEnabled: true,
+      pinnedMainShortcuts: ['ghost', 'screenshot', 'performance', 'translate'],
+      spotlightEnabled: true,
+      spotlightSuggestionsEnabled: true,
+      sessionRestoreMode: 'off',
+      closeBehavior: 'quit',
       appEdition: 'minimal',
       editionChosen: true
     }
@@ -147,6 +154,7 @@ function createInitialMobileState(): BrowserStateSnapshot {
 export function installMobileWebBridge(): void {
   const win = window as unknown as Record<string, unknown>;
   if (win.safariAPI) return;
+  win.__RETINA_MOBILE_BRIDGE__ = true;
 
   let state: BrowserStateSnapshot;
   try {
@@ -186,9 +194,11 @@ export function installMobileWebBridge(): void {
     onFindResult: () => () => {},
     onOpenSettingsFromMenu: () => () => {},
     onShowShortcutToast: () => () => {},
+    onConfirmExit: () => () => {},
+    onShortcut: () => () => {},
     setLayoutMetrics: () => {},
     getAboutInfo: async () => ({
-      appVersion: '0.2.0-android',
+      appVersion: '2.1.1-android',
       electronVersion: 'Capacitor Android',
       chromiumVersion: navigator.userAgent,
       nodeVersion: 'Mobile',
@@ -205,23 +215,121 @@ export function installMobileWebBridge(): void {
       emit();
       return state.systemSpecs;
     },
-    navigateTab: async (_tabId: unknown, rawUrl: unknown) => {
+    navigateTab: async (tabId: unknown, rawUrl: unknown) => {
       const target = normalizeInputUrl(String(rawUrl || ''));
-      if (target !== 'safari://start') {
-        window.open(target, '_blank', 'noopener,noreferrer');
-      }
+      const isStart = target === 'safari://start';
+      const id = String(tabId || state.activeTabId);
+      state = {
+        ...state,
+        tabs: state.tabs.map((t) =>
+          t.id === id
+            ? {
+                ...t,
+                url: target,
+                title: isStart ? 'Start Page' : target.replace(/^https?:\/\//i, ''),
+                isStartPage: isStart,
+                isHttps: target.startsWith('https://'),
+                lastActiveAt: Date.now()
+              }
+            : t
+        ),
+        history:
+          !isStart && target.startsWith('http')
+            ? [{ id: `hist-${Date.now()}`, title: target, url: target, visitedAt: Date.now() }, ...state.history].slice(0, 150)
+            : state.history
+      };
+      emit();
     },
     createTab: async (opts?: unknown) => {
-      const o = (opts as { url?: string }) || {};
-      if (o.url && o.url !== 'safari://start') {
-        window.open(normalizeInputUrl(o.url), '_blank', 'noopener,noreferrer');
+      const o = (opts as { url?: string; groupId?: string; containerId?: string; pinned?: boolean; activate?: boolean }) || {};
+      const target = normalizeInputUrl(o.url || 'safari://start');
+      const isStart = target === 'safari://start';
+      const newTab: TabInfo = {
+        id: `mobile-tab-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        groupId: o.groupId || state.activeGroupId,
+        containerId: o.containerId || state.activeContainerId,
+        title: isStart ? 'Start Page' : target.replace(/^https?:\/\//i, ''),
+        url: target,
+        isLoading: false,
+        canGoBack: false,
+        canGoForward: false,
+        isPinned: Boolean(o.pinned),
+        pinnedUrl: o.pinned && !isStart ? target : undefined,
+        isPrivate: false,
+        isMuted: false,
+        isAudible: false,
+        isStartPage: isStart,
+        isHttps: target.startsWith('https://'),
+        trackersBlocked: 0,
+        readerAvailable: false,
+        lastActiveAt: Date.now()
+      };
+      state = {
+        ...state,
+        tabs: [...state.tabs, newTab],
+        activeTabId: o.activate === false ? state.activeTabId : newTab.id
+      };
+      emit();
+    },
+    closeTab: async (tabId: unknown) => {
+      const id = String(tabId || '');
+      const remaining = state.tabs.filter((t) => t.id !== id);
+      if (remaining.length === 0) {
+        const fallback = createInitialMobileState().tabs[0];
+        state = { ...state, tabs: [fallback], activeTabId: fallback.id };
+      } else {
+        state = {
+          ...state,
+          tabs: remaining,
+          activeTabId: state.activeTabId === id ? remaining[remaining.length - 1].id : state.activeTabId
+        };
       }
+      emit();
+    },
+    activateTab: async (tabId: unknown) => {
+      const id = String(tabId || '');
+      if (state.tabs.some((t) => t.id === id)) {
+        state = { ...state, activeTabId: id };
+        emit();
+      }
+    },
+    togglePinTab: async (tabId: unknown) => {
+      const id = String(tabId || '');
+      state = {
+        ...state,
+        tabs: state.tabs.map((t) =>
+          t.id === id
+            ? { ...t, isPinned: !t.isPinned, pinnedUrl: !t.isPinned ? t.url : undefined }
+            : t
+        )
+      };
+      emit();
+    },
+    addBookmark: async (title: unknown, url: unknown, folder?: unknown) => {
+      const bm = {
+        id: `bm-${Date.now()}`,
+        title: String(title || url),
+        url: String(url || ''),
+        folder: String(folder || 'Favorites'),
+        createdAt: Date.now()
+      };
+      state = { ...state, bookmarks: [bm, ...state.bookmarks] };
+      emit();
+    },
+    removeBookmark: async (id: unknown) => {
+      state = { ...state, bookmarks: state.bookmarks.filter((b) => b.id !== String(id)) };
+      emit();
     },
     updateSettings: async (patch: unknown) => {
       state = { ...state, settings: { ...state.settings, ...(patch as Record<string, unknown>) } };
       emit();
       return state.settings;
     },
+    checkForUpdates: async () => ({
+      upToDate: true,
+      latestVersion: '2.1.1-android',
+      checkedAt: Date.now()
+    }),
     getSearchSuggestions: async () => [],
     listPrinters: async () => [],
     minimizeWindow: () => {},
@@ -232,6 +340,7 @@ export function installMobileWebBridge(): void {
   win.safariAPI = new Proxy(handlers, {
     get(target, prop: string) {
       if (prop in target) return target[prop];
+      if (/^on[A-Z]/.test(prop)) return () => () => {};
       return async () => undefined;
     }
   });

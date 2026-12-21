@@ -31,6 +31,7 @@ import {
   FullPageSliceResult,
   LayoutMetrics,
   MediaEngineConfig,
+  PendingTabRedirectRequest,
   PrinterOption,
   PrintJobOptions,
   ReaderArticle,
@@ -547,6 +548,7 @@ function getSnapshot(allowWallpaperCache = false): BrowserStateSnapshot {
       lanConnectedTarget: familyLanSync?.getConnectedTarget() || ''
     },
     screenTimeLocked: store.getScreenTimeLockState(),
+    pendingTabRedirect: pendingTabRedirectQueue[0] ?? null,
     updateStatus: currentUpdateStatus,
     settings: settingsOut
   };
@@ -554,6 +556,9 @@ function getSnapshot(allowWallpaperCache = false): BrowserStateSnapshot {
 
 let broadcastTimer: NodeJS.Timeout | null = null;
 let lastBroadcastAt = 0;
+
+let pendingTabRedirectQueue: PendingTabRedirectRequest[] = [];
+const allowedTabRedirectHosts = new Set<string>();
 
 let currentUpdateStatus: UpdateStatusState = {
   phase: 'idle',
@@ -840,7 +845,44 @@ function ensureTabWebContents(managed: ManagedTab): WebContentsView {
         navigateTab(managed.info.id, url);
         return { action: 'deny' };
       }
-      createTab({ url, groupId: managed.info.groupId, activate: true });
+
+      let sourceHost = 'this site';
+      let targetHost = url;
+      try {
+        sourceHost = new URL(managed.info.url).hostname.toLowerCase().replace(/^www\./, '') || 'this site';
+      } catch {
+        // Keep default
+      }
+      try {
+        targetHost = new URL(url).hostname.toLowerCase().replace(/^www\./, '') || url;
+      } catch {
+        // Keep default
+      }
+
+      if (allowedTabRedirectHosts.has(sourceHost)) {
+        createTab({
+          url,
+          groupId: managed.info.groupId,
+          containerId: managed.info.containerId,
+          activate: true
+        });
+        return { action: 'deny' };
+      }
+
+      if (
+        pendingTabRedirectQueue.length < 5 &&
+        !pendingTabRedirectQueue.some((req) => req.sourceTabId === managed.info.id && req.targetUrl === url)
+      ) {
+        pendingTabRedirectQueue.push({
+          id: makeId('redir'),
+          sourceTabId: managed.info.id,
+          sourceHost,
+          targetUrl: url,
+          targetHost,
+          createdAt: Date.now()
+        });
+        broadcastState();
+      }
     }
     return { action: 'deny' };
   });
@@ -1077,7 +1119,9 @@ function ensureTabWebContents(managed: ManagedTab): WebContentsView {
       managed.info.readerAvailable = !managed.info.isStartPage && managed.info.url.startsWith('http');
       const s = store.getData().settings;
       const targetZoom = managed.info.zoomFactor ?? s.defaultPageZoom ?? 1;
-      wc.setZoomFactor(targetZoom);
+      if (Math.abs(wc.getZoomFactor() - targetZoom) > 0.001) {
+        wc.setZoomFactor(targetZoom);
+      }
       managed.info.zoomFactor = targetZoom;
       if (s.disableWebsiteAnimations && !managed.info.isStartPage) {
         wc.insertCSS(DISABLE_ANIMATIONS_CSS).catch(() => {});
@@ -1255,6 +1299,7 @@ function createTab(opts?: {
     canGoBack: false,
     canGoForward: false,
     isPinned: Boolean(opts?.pinned),
+    pinnedUrl: opts?.pinned && !isStart ? resolvedUrl : undefined,
     isPrivate: group.isPrivate,
     isMuted: false,
     isAudible: false,
@@ -1481,7 +1526,7 @@ function syncPinnedTabsToStore(): void {
     .map((id) => tabs.get(id)?.info)
     .filter((info): info is TabInfo => Boolean(info && info.isPinned && !info.isPrivate && !info.isStartPage && info.url.startsWith('http')))
     .map((info) => ({
-      url: info.url,
+      url: info.pinnedUrl || info.url,
       title: info.title,
       groupId: info.groupId,
       containerId: info.containerId
@@ -1523,6 +1568,8 @@ function closeTab(tabId: string): void {
   tabRedirectCounts.delete(tabId);
   tabScamRisks.delete(tabId);
   tabIncursionStates.delete(tabId);
+  tabPopupTimestamps.delete(tabId);
+  pendingTabRedirectQueue = pendingTabRedirectQueue.filter((r) => r.sourceTabId !== tabId);
   tabPopupTimestamps.delete(tabId);
   tabs.delete(tabId);
   const idx = tabOrder.indexOf(tabId);
@@ -1615,6 +1662,17 @@ function navigateTab(tabId: string, input: string): void {
   }
   const resolved = resolveUserInputToUrl(input, settings);
   isReaderModeActive = false;
+
+  // Pinned tabs stay on their pinned website; open Home in a new tab instead
+  if (resolved === 'safari://start' && managed.info.isPinned) {
+    createTab({
+      url: 'safari://start',
+      groupId: managed.info.groupId,
+      containerId: managed.info.containerId,
+      activate: true
+    });
+    return;
+  }
 
   if (resolved === 'safari://start') {
     managed.info.url = 'safari://start';
@@ -1878,10 +1936,33 @@ function registerIpcHandlers(): void {
     const managed = tabs.get(tabId);
     if (managed) {
       managed.info.isPinned = !managed.info.isPinned;
+      managed.info.pinnedUrl = managed.info.isPinned ? managed.info.url : undefined;
       syncPinnedTabsToStore();
       broadcastState();
     }
   });
+
+  ipcMain.handle(
+    'tabs:resolve-redirect-permission',
+    (_e, requestId: string, allow: boolean, alwaysAllowHost?: boolean) => {
+      const idx = pendingTabRedirectQueue.findIndex((r) => r.id === requestId);
+      if (idx === -1) return;
+      const [req] = pendingTabRedirectQueue.splice(idx, 1);
+      if (allow) {
+        if (alwaysAllowHost && req.sourceHost && req.sourceHost !== 'this site') {
+          allowedTabRedirectHosts.add(req.sourceHost);
+        }
+        const sourceTab = tabs.get(req.sourceTabId)?.info;
+        createTab({
+          url: req.targetUrl,
+          groupId: sourceTab?.groupId ?? activeGroupId,
+          containerId: sourceTab?.containerId ?? activeContainerId,
+          activate: true
+        });
+      }
+      broadcastState();
+    }
+  );
 
   ipcMain.handle('tabs:mute', (_e, tabId: string) => {
     const managed = tabs.get(tabId);

@@ -595,8 +595,20 @@ export const Toolbar: React.FC<ToolbarProps> = ({
               type="button"
               className={`icon-btn ${activeTab?.isStartPage ? 'active' : ''}`}
               disabled={!activeTab}
-              onClick={() => activeTab && window.safariAPI.navigateTab(activeTab.id, 'safari://start')}
-              title="Home"
+              onClick={() => {
+                if (!activeTab) return;
+                if (activeTab.isPinned) {
+                  window.safariAPI.createTab({
+                    url: 'safari://start',
+                    groupId: activeTab.groupId,
+                    containerId: activeTab.containerId,
+                    activate: true
+                  });
+                  return;
+                }
+                window.safariAPI.navigateTab(activeTab.id, 'safari://start');
+              }}
+              title={activeTab?.isPinned ? 'Open Home in New Tab (Keep Pinned Tab)' : 'Home'}
             >
               <Home size={15} />
             </button>
