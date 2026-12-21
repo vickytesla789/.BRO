@@ -976,7 +976,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
 
           <button
             type="button"
-            className={`icon-btn ${activePopover === 'tools' ? 'active' : ''}`}
+            className={`icon-btn ${activePopover === 'tools' || activeTab?.zapperActive || (activeTab?.hiddenElementsCount ?? 0) > 0 ? 'active' : ''}`}
             onClick={() => setActivePopover(activePopover === 'tools' ? null : 'tools')}
             data-tip="More Tools & Page Controls"
           >
@@ -1471,13 +1471,18 @@ export const Toolbar: React.FC<ToolbarProps> = ({
                     <button
                       type="button"
                       className="sidebar-item"
+                      style={{
+                        color: 'var(--accent)',
+                        fontWeight: 700,
+                        background: 'rgba(0, 122, 255, 0.12)'
+                      }}
                       onClick={() => {
                         window.safariAPI.restoreHiddenElements(activeTab.id);
                         setActivePopover(null);
                       }}
                     >
                       <RotateCw size={14} />
-                      <span>Restore Hidden Elements ({activeTab.hiddenElementsCount})</span>
+                      <span>Show Hidden Items ({activeTab.hiddenElementsCount})</span>
                     </button>
                   )}
 

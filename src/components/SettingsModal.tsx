@@ -3363,8 +3363,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   </label>
                 </div>
 
-                <div style={{ fontSize: 12, color: 'var(--text-secondary)', paddingLeft: 2 }}>
-                  This browser is made possible by the Chromium open source project and other open source software.
+                <div style={{ fontSize: 12, color: 'var(--text-secondary)', paddingLeft: 2, display: 'flex', flexDirection: 'column', gap: 3 }}>
+                  <div>This browser is made possible by the Chromium open source project and other open source software.</div>
+                  <div>Zetelium • Author: vicky • © 2026 Zetelium. All rights reserved.</div>
                 </div>
 
                 {/* Mandatory Technical & Engine Details */}

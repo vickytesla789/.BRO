@@ -969,6 +969,21 @@ function ensureTabWebContents(managed: ManagedTab): WebContentsView {
         store.addHiddenSelector(managed.info.url, selector);
         broadcastState();
       }
+    } else if (message.startsWith('__RETINA_ZAP_COMMIT__:')) {
+      try {
+        const list = JSON.parse(message.slice('__RETINA_ZAP_COMMIT__:'.length)) as string[];
+        if (Array.isArray(list) && !managed.info.isStartPage) {
+          for (const sel of list) {
+            if (typeof sel === 'string' && sel.trim()) {
+              store.addHiddenSelector(managed.info.url, sel.trim());
+            }
+          }
+        }
+      } catch {
+        // Ignore malformed selector batch
+      }
+      zapperActiveTabs.delete(managed.info.id);
+      broadcastState();
     } else if (message === '__RETINA_ZAP_STOP__') {
       zapperActiveTabs.delete(managed.info.id);
       broadcastState();
@@ -2530,18 +2545,41 @@ function registerIpcHandlers(): void {
           }
           const banner = document.createElement('div');
           banner.id = '__retina_zap_banner__';
-          banner.textContent = 'Hide Distractions Active — Click any element to hide • Esc to finish';
           Object.assign(banner.style, {
-            position: 'fixed', top: '10px', left: '50%', transform: 'translateX(-50%)',
-            zIndex: '2147483647', padding: '7px 14px', borderRadius: '999px',
-            background: 'rgba(18, 22, 34, 0.92)', color: '#fff', fontSize: '12px',
+            position: 'fixed', top: '12px', left: '50%', transform: 'translateX(-50%)',
+            zIndex: '2147483647', padding: '6px 10px 6px 14px', borderRadius: '999px',
+            background: 'rgba(18, 22, 34, 0.94)', color: '#fff', fontSize: '12px',
             fontFamily: '-apple-system, BlinkMacSystemFont, sans-serif',
-            boxShadow: '0 8px 24px rgba(0,0,0,0.35)', pointerEvents: 'none',
-            border: '1px solid rgba(255,255,255,0.2)'
+            boxShadow: '0 8px 24px rgba(0,0,0,0.38)', display: 'flex', alignItems: 'center', gap: '8px',
+            border: '1px solid rgba(255,255,255,0.22)'
           });
+          const label = document.createElement('span');
+          label.textContent = 'Select items to hide (0)';
+          const doneBtn = document.createElement('button');
+          doneBtn.type = 'button';
+          doneBtn.textContent = '✓ Done';
+          Object.assign(doneBtn.style, {
+            border: 'none', borderRadius: '999px', padding: '4px 10px', cursor: 'pointer',
+            background: '#0a84ff', color: '#fff', fontWeight: '700', fontSize: '11.5px'
+          });
+          const cancelBtn = document.createElement('button');
+          cancelBtn.type = 'button';
+          cancelBtn.textContent = '✕ Cancel';
+          Object.assign(cancelBtn.style, {
+            border: '1px solid rgba(255,255,255,0.25)', borderRadius: '999px', padding: '4px 10px', cursor: 'pointer',
+            background: 'transparent', color: '#ff6961', fontWeight: '600', fontSize: '11.5px'
+          });
+          banner.appendChild(label);
+          banner.appendChild(doneBtn);
+          banner.appendChild(cancelBtn);
           document.body.appendChild(banner);
 
           let hovered = null;
+          const pending = [];
+          const updateCount = () => {
+            label.textContent = 'Select items to hide (' + pending.length + ')';
+          };
+
           const makeSelector = (el) => {
             if (!el || el.nodeType !== 1) return '';
             if (el.id && /^[A-Za-z][\\w-]*$/.test(el.id)) return '#' + CSS.escape(el.id);
@@ -2567,30 +2605,29 @@ function registerIpcHandlers(): void {
 
           const onOver = (e) => {
             const t = e.target;
-            if (!t || t === document.body || t === document.documentElement || t.id === '__retina_zap_banner__') return;
+            if (!t || t === document.body || t === document.documentElement || banner.contains(t)) return;
             if (hovered && hovered !== t) hovered.classList.remove('__retina_zap_hover__');
             hovered = t;
             hovered.classList.add('__retina_zap_hover__');
           };
           const onClick = (e) => {
+            const t = e.target;
+            if (banner.contains(t)) return;
             e.preventDefault();
             e.stopPropagation();
             e.stopImmediatePropagation();
-            const t = e.target;
-            if (!t || t === document.body || t === document.documentElement || t.id === '__retina_zap_banner__') return;
+            if (!t || t === document.body || t === document.documentElement) return;
             t.classList.remove('__retina_zap_hover__');
             const sel = makeSelector(t);
+            const prevDisplay = t.style.getPropertyValue('display');
+            const prevPriority = t.style.getPropertyPriority('display');
             t.style.setProperty('display', 'none', 'important');
-            if (sel) console.log('__RETINA_ZAP__:' + sel);
-          };
-          const onKey = (e) => {
-            if (e.key === 'Escape') {
-              e.preventDefault();
-              stop();
-              console.log('__RETINA_ZAP_STOP__');
+            if (sel) {
+              pending.push({ el: t, sel, prevDisplay, prevPriority });
+              updateCount();
             }
           };
-          const stop = () => {
+          const cleanup = () => {
             document.removeEventListener('mouseover', onOver, true);
             document.removeEventListener('click', onClick, true);
             document.removeEventListener('keydown', onKey, true);
@@ -2599,7 +2636,35 @@ function registerIpcHandlers(): void {
             st.remove();
             delete window.__retinaZapperStop;
           };
-          window.__retinaZapperStop = stop;
+          const cancelAll = () => {
+            for (const item of pending) {
+              if (item.prevDisplay) {
+                item.el.style.setProperty('display', item.prevDisplay, item.prevPriority);
+              } else {
+                item.el.style.removeProperty('display');
+              }
+            }
+            pending.length = 0;
+            cleanup();
+            console.log('__RETINA_ZAP_STOP__');
+          };
+          const commitAll = () => {
+            const selectors = pending.map((p) => p.sel);
+            cleanup();
+            console.log('__RETINA_ZAP_COMMIT__:' + JSON.stringify(selectors));
+          };
+          doneBtn.addEventListener('click', (e) => { e.stopPropagation(); commitAll(); });
+          cancelBtn.addEventListener('click', (e) => { e.stopPropagation(); cancelAll(); });
+          const onKey = (e) => {
+            if (e.key === 'Escape') {
+              e.preventDefault();
+              cancelAll();
+            } else if (e.key === 'Enter') {
+              e.preventDefault();
+              commitAll();
+            }
+          };
+          window.__retinaZapperStop = cancelAll;
           document.addEventListener('mouseover', onOver, true);
           document.addEventListener('click', onClick, true);
           document.addEventListener('keydown', onKey, true);
