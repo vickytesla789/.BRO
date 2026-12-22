@@ -150,11 +150,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [pendingDownloadLang, setPendingDownloadLang] = useState<{ code: string; name: string; size: string } | null>(null);
   const [aboutInfo, setAboutInfo] = useState<BrowserAboutInfo | null>(null);
   const [manualCheckBusy, setManualCheckBusy] = useState(false);
-  const [chromiumCheckStatus, setChromiumCheckStatus] = useState<string>('');
-  const [chromiumCheckBusy, setChromiumCheckBusy] = useState(false);
-  const [chromiumUpdateAvailable, setChromiumUpdateAvailable] = useState(false);
-  const [chromiumLatestLabel, setChromiumLatestLabel] = useState('');
-  const [chromiumUpdating, setChromiumUpdating] = useState(false);
   const [lockPinDraft, setLockPinDraft] = useState('');
   const [showLockPinDraft, setShowLockPinDraft] = useState(false);
   const [oldPinDraft, setOldPinDraft] = useState('');
@@ -347,7 +342,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </button>
           </div>
 
-          <div style={{ flex: 1, overflowY: 'auto', padding: 20, display: 'flex', flexDirection: 'column', gap: 18 }}>
+          <div style={{ flex: 1, overflowY: 'auto', padding: 20, display: 'flex', flexDirection: 'column', gap: 18, willChange: 'scroll-position', overscrollBehavior: 'contain' }}>
             {activeSection === 'profiles' && (() => {
               const needsMgmtAuth = Boolean(activeProfile?.lockEnabled && profileMgmtUnlockedForId !== activeProfile?.id);
               const activeBlocked = Boolean(activeProfile?.lockoutUntil && activeProfile.lockoutUntil > Date.now());
@@ -3256,7 +3251,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             {activeSection === 'about' && (() => {
               const liveUpdate: UpdateStatusState = updateStatus ?? {
                 phase: 'idle',
-                currentVersion: aboutInfo?.appVersion ?? '2.1.0'
+                currentVersion: aboutInfo?.appVersion ?? '3.0.3'
               };
               const isChecking = manualCheckBusy || liveUpdate.phase === 'checking';
               const isDownloading = liveUpdate.phase === 'available' || liveUpdate.phase === 'downloading';
@@ -3310,6 +3305,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         <div style={{ fontSize: 12.5, color: 'var(--text-secondary)' }}>
                           Version {aboutInfo?.appVersion ?? liveUpdate.currentVersion} (Official build) ({archLabel})
                           {aboutInfo?.chromiumVersion ? ` • Chromium ${aboutInfo.chromiumVersion}` : ''}
+                          {aboutInfo?.electronVersion ? ` • Electron ${aboutInfo.electronVersion}` : ''}
+                        </div>
+                        <div style={{ fontSize: 11.5, color: 'var(--text-secondary)' }}>
+                          App &amp; Chromium engine updates are delivered together automatically.
                         </div>
                         {liveUpdate.checkedAt && !isChecking && !isDownloading && (
                           <div style={{ fontSize: 11.5, color: 'var(--text-secondary)' }}>
@@ -3426,100 +3425,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 <div style={{ fontSize: 12, color: 'var(--text-secondary)', paddingLeft: 2, display: 'flex', flexDirection: 'column', gap: 3 }}>
                   <div>This browser is made possible by the Chromium open source project and other open source software.</div>
                   <div>Zetelium • Author: vicky • © 2026 Zetelium. All rights reserved.</div>
-                </div>
-
-                {/* Separate Chromium Engine Version Check */}
-                <div className="glass-card" style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 8 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
-                    <div>
-                      <div style={{ fontSize: 13.5, fontWeight: 700 }}>Chromium Engine</div>
-                      <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
-                        Current: Chromium {aboutInfo?.chromiumVersion ?? '...'} (Electron {aboutInfo?.electronVersion ?? '...'})
-                      </div>
-                      <div style={{ fontSize: 11.5, color: 'var(--text-secondary)' }}>
-                        Bundled inside .BROWSER Desktop (updates via app releases)
-                      </div>
-                    </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                      <button
-                        type="button"
-                        className="pill-btn"
-                        disabled={chromiumCheckBusy || chromiumUpdating}
-                        onClick={async () => {
-                          setChromiumCheckBusy(true);
-                          setChromiumCheckStatus('Checking Chromium version...');
-                          try {
-                            const res = await window.safariAPI.checkChromiumUpdates();
-                            if (res.error) {
-                              setChromiumUpdateAvailable(false);
-                              setChromiumCheckStatus(`Check failed: ${res.error}`);
-                            } else if (res.upToDate) {
-                              setChromiumUpdateAvailable(false);
-                              setChromiumCheckStatus(`Chromium ${res.currentChromium} is up to date (Checked ${new Date(res.checkedAt).toLocaleTimeString()})`);
-                            } else {
-                              setChromiumUpdateAvailable(true);
-                              setChromiumLatestLabel(`Chromium ${res.latestChromium}`);
-                              setChromiumCheckStatus(`Newer engine available: Chromium ${res.latestChromium} (Latest Electron ${res.latestElectron})`);
-                            }
-                          } finally {
-                            setChromiumCheckBusy(false);
-                          }
-                        }}
-                      >
-                        {chromiumCheckBusy ? 'Checking...' : 'Check Chromium Version'}
-                      </button>
-                      {updateStatus?.phase === 'downloaded' ? (
-                        <button
-                          type="button"
-                          className="pill-btn primary"
-                          onClick={() => window.safariAPI.installUpdate()}
-                        >
-                          Restart &amp; Update
-                        </button>
-                      ) : updateStatus?.phase === 'available' || updateStatus?.phase === 'downloading' ? (
-                        <button
-                          type="button"
-                          className="pill-btn primary"
-                          disabled
-                        >
-                          Updating ({Math.max(0, Math.min(100, updateStatus.progressPercent ?? 0))}%)...
-                        </button>
-                      ) : chromiumUpdateAvailable ? (
-                        <button
-                          type="button"
-                          className="pill-btn primary"
-                          disabled={chromiumUpdating || chromiumCheckBusy}
-                          onClick={async () => {
-                            setChromiumUpdating(true);
-                            setChromiumCheckStatus(`Checking for .BROWSER release with ${chromiumLatestLabel || 'updated Chromium'}...`);
-                            try {
-                              const res = await window.safariAPI.checkForUpdates();
-                              if (res.upToDate) {
-                                setChromiumCheckStatus(
-                                  `No newer .BROWSER release published yet for ${chromiumLatestLabel || 'this Chromium version'}. You are on the latest release (v${aboutInfo?.appVersion ?? res.latestVersion ?? ''}).`
-                                );
-                              } else {
-                                setChromiumCheckStatus(
-                                  `Downloading .BROWSER v${res.latestVersion} update (includes latest bundled engine)...`
-                                );
-                              }
-                            } catch (err: any) {
-                              setChromiumCheckStatus(`Update failed: ${err?.message || 'Unable to check for updates'}`);
-                            } finally {
-                              setChromiumUpdating(false);
-                            }
-                          }}
-                        >
-                          {chromiumUpdating ? 'Checking...' : 'Update Chromium'}
-                        </button>
-                      ) : null}
-                    </div>
-                  </div>
-                  {chromiumCheckStatus && (
-                    <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--accent)' }}>
-                      {chromiumCheckStatus}
-                    </div>
-                  )}
                 </div>
 
                 {/* Mandatory Technical & Engine Details */}
