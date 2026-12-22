@@ -152,6 +152,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [manualCheckBusy, setManualCheckBusy] = useState(false);
   const [chromiumCheckStatus, setChromiumCheckStatus] = useState<string>('');
   const [chromiumCheckBusy, setChromiumCheckBusy] = useState(false);
+  const [chromiumUpdateAvailable, setChromiumUpdateAvailable] = useState(false);
+  const [chromiumLatestLabel, setChromiumLatestLabel] = useState('');
+  const [chromiumUpdating, setChromiumUpdating] = useState(false);
   const [lockPinDraft, setLockPinDraft] = useState('');
   const [showLockPinDraft, setShowLockPinDraft] = useState(false);
   const [oldPinDraft, setOldPinDraft] = useState('');
@@ -3437,29 +3440,80 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         Bundled inside .BROWSER Desktop (updates via app releases)
                       </div>
                     </div>
-                    <button
-                      type="button"
-                      className="pill-btn"
-                      disabled={chromiumCheckBusy}
-                      onClick={async () => {
-                        setChromiumCheckBusy(true);
-                        setChromiumCheckStatus('Checking Chromium version...');
-                        try {
-                          const res = await window.safariAPI.checkChromiumUpdates();
-                          if (res.error) {
-                            setChromiumCheckStatus(`Check failed: ${res.error}`);
-                          } else if (res.upToDate) {
-                            setChromiumCheckStatus(`Chromium ${res.currentChromium} is up to date (Checked ${new Date(res.checkedAt).toLocaleTimeString()})`);
-                          } else {
-                            setChromiumCheckStatus(`Newer engine available: Chromium ${res.latestChromium} (Latest Electron ${res.latestElectron})`);
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                      <button
+                        type="button"
+                        className="pill-btn"
+                        disabled={chromiumCheckBusy || chromiumUpdating}
+                        onClick={async () => {
+                          setChromiumCheckBusy(true);
+                          setChromiumCheckStatus('Checking Chromium version...');
+                          try {
+                            const res = await window.safariAPI.checkChromiumUpdates();
+                            if (res.error) {
+                              setChromiumUpdateAvailable(false);
+                              setChromiumCheckStatus(`Check failed: ${res.error}`);
+                            } else if (res.upToDate) {
+                              setChromiumUpdateAvailable(false);
+                              setChromiumCheckStatus(`Chromium ${res.currentChromium} is up to date (Checked ${new Date(res.checkedAt).toLocaleTimeString()})`);
+                            } else {
+                              setChromiumUpdateAvailable(true);
+                              setChromiumLatestLabel(`Chromium ${res.latestChromium}`);
+                              setChromiumCheckStatus(`Newer engine available: Chromium ${res.latestChromium} (Latest Electron ${res.latestElectron})`);
+                            }
+                          } finally {
+                            setChromiumCheckBusy(false);
                           }
-                        } finally {
-                          setChromiumCheckBusy(false);
-                        }
-                      }}
-                    >
-                      {chromiumCheckBusy ? 'Checking...' : 'Check Chromium Version'}
-                    </button>
+                        }}
+                      >
+                        {chromiumCheckBusy ? 'Checking...' : 'Check Chromium Version'}
+                      </button>
+                      {updateStatus?.phase === 'downloaded' ? (
+                        <button
+                          type="button"
+                          className="pill-btn primary"
+                          onClick={() => window.safariAPI.installUpdate()}
+                        >
+                          Restart &amp; Update
+                        </button>
+                      ) : updateStatus?.phase === 'available' || updateStatus?.phase === 'downloading' ? (
+                        <button
+                          type="button"
+                          className="pill-btn primary"
+                          disabled
+                        >
+                          Updating ({Math.max(0, Math.min(100, updateStatus.progressPercent ?? 0))}%)...
+                        </button>
+                      ) : chromiumUpdateAvailable ? (
+                        <button
+                          type="button"
+                          className="pill-btn primary"
+                          disabled={chromiumUpdating || chromiumCheckBusy}
+                          onClick={async () => {
+                            setChromiumUpdating(true);
+                            setChromiumCheckStatus(`Checking for .BROWSER release with ${chromiumLatestLabel || 'updated Chromium'}...`);
+                            try {
+                              const res = await window.safariAPI.checkForUpdates();
+                              if (res.upToDate) {
+                                setChromiumCheckStatus(
+                                  `No newer .BROWSER release published yet for ${chromiumLatestLabel || 'this Chromium version'}. You are on the latest release (v${aboutInfo?.appVersion ?? res.latestVersion ?? ''}).`
+                                );
+                              } else {
+                                setChromiumCheckStatus(
+                                  `Downloading .BROWSER v${res.latestVersion} update (includes latest bundled engine)...`
+                                );
+                              }
+                            } catch (err: any) {
+                              setChromiumCheckStatus(`Update failed: ${err?.message || 'Unable to check for updates'}`);
+                            } finally {
+                              setChromiumUpdating(false);
+                            }
+                          }}
+                        >
+                          {chromiumUpdating ? 'Checking...' : 'Update Chromium'}
+                        </button>
+                      ) : null}
+                    </div>
                   </div>
                   {chromiumCheckStatus && (
                     <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--accent)' }}>
