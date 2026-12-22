@@ -3693,6 +3693,48 @@ function registerIpcHandlers(): void {
     }
   });
 
+  ipcMain.handle('system:check-chromium', async () => {
+    const currentChromium = process.versions.chrome;
+    const currentElectron = process.versions.electron;
+    try {
+      const [npmRes, chromeRes] = await Promise.all([
+        fetch('https://registry.npmjs.org/electron/latest'),
+        fetch('https://versionhistory.googleapis.com/v1/chrome/platforms/win64/channels/stable/versions?pageSize=1')
+      ]);
+      let latestElectron = currentElectron;
+      if (npmRes.ok) {
+        const pkg = (await npmRes.json()) as { version?: string };
+        if (pkg.version) latestElectron = pkg.version;
+      }
+      let latestChromium = currentChromium;
+      if (chromeRes.ok) {
+        const ch = (await chromeRes.json()) as { versions?: Array<{ version?: string }> };
+        if (ch.versions?.[0]?.version) latestChromium = ch.versions[0].version;
+      }
+      const upToDate =
+        latestChromium === currentChromium &&
+        latestElectron === currentElectron;
+      return {
+        currentChromium,
+        currentElectron,
+        latestChromium,
+        latestElectron,
+        upToDate,
+        checkedAt: Date.now()
+      };
+    } catch (err: any) {
+      return {
+        currentChromium,
+        currentElectron,
+        latestChromium: currentChromium,
+        latestElectron: currentElectron,
+        upToDate: true,
+        checkedAt: Date.now(),
+        error: err?.message || 'Unable to check Chromium version'
+      };
+    }
+  });
+
   ipcMain.handle('system:install-update', () => {
     if (!app.isPackaged) return;
     if (currentUpdateStatus.phase === 'downloaded') {
@@ -4617,6 +4659,26 @@ app.on('window-all-closed', async () => {
 });
 
 app.on('will-quit', () => {
+  const coc = store?.getData().settings.clearOnCloseOptions;
+  if (store && coc) {
+    if (coc.browsingHistory || coc.downloadHistory || coc.sitePermissions) {
+      store.clearData({
+        timeRange: 'all',
+        browsingHistory: Boolean(coc.browsingHistory),
+        downloadHistory: Boolean(coc.downloadHistory),
+        cookiesAndCache: false,
+        autofillData: false,
+        sitePermissions: Boolean(coc.sitePermissions),
+        mediaFoundationData: false
+      });
+    }
+    if (coc.cookiesAndSiteData) {
+      session.defaultSession.clearStorageData({ storages: ['cookies', 'localstorage'] }).catch(() => {});
+    }
+    if (coc.cachedImagesAndFiles) {
+      session.defaultSession.clearCache().catch(() => {});
+    }
+  }
   store?.flushSave();
   familyLanSync?.stop();
   spotlightOverlay?.destroy();

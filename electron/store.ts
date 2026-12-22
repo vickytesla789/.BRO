@@ -131,6 +131,15 @@ const DEFAULT_SETTINGS: BrowserSettings = {
   downloadedLanguages: [],
   defaultDownloadPath: '',
   askDownloadLocation: false,
+  openOfficeFilesInBrowser: true,
+  showDownloadsMenuOnStart: true,
+  clearOnCloseOptions: {
+    browsingHistory: false,
+    downloadHistory: false,
+    cookiesAndSiteData: false,
+    cachedImagesAndFiles: false,
+    sitePermissions: false
+  },
   highVisibilityFocusOutline: false,
   defaultPageZoom: 1,
   showMiniSelectionMenu: true,

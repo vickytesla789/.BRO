@@ -150,6 +150,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [pendingDownloadLang, setPendingDownloadLang] = useState<{ code: string; name: string; size: string } | null>(null);
   const [aboutInfo, setAboutInfo] = useState<BrowserAboutInfo | null>(null);
   const [manualCheckBusy, setManualCheckBusy] = useState(false);
+  const [chromiumCheckStatus, setChromiumCheckStatus] = useState<string>('');
+  const [chromiumCheckBusy, setChromiumCheckBusy] = useState(false);
   const [lockPinDraft, setLockPinDraft] = useState('');
   const [showLockPinDraft, setShowLockPinDraft] = useState(false);
   const [oldPinDraft, setOldPinDraft] = useState('');
@@ -2263,6 +2265,43 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   </div>
                 </div>
 
+                {/* Clear Browsing Data on Close */}
+                <div className="glass-card" style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  <div style={{ fontSize: 13.5, fontWeight: 700 }}>Clear browsing data on close</div>
+                  <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+                    Choose what to clear every time you close the browser
+                  </div>
+                  {(
+                    [
+                      ['browsingHistory', 'Browsing history'],
+                      ['downloadHistory', 'Download history'],
+                      ['cookiesAndSiteData', 'Cookies and other site data'],
+                      ['cachedImagesAndFiles', 'Cached images and files'],
+                      ['sitePermissions', 'Site permissions']
+                    ] as const
+                  ).map(([key, label]) => (
+                    <label key={key} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 12.5 }}>
+                      <span>{label}</span>
+                      <input
+                        type="checkbox"
+                        checked={Boolean(settings.clearOnCloseOptions?.[key])}
+                        onChange={(e) =>
+                          update({
+                            clearOnCloseOptions: {
+                              browsingHistory: Boolean(settings.clearOnCloseOptions?.browsingHistory),
+                              downloadHistory: Boolean(settings.clearOnCloseOptions?.downloadHistory),
+                              cookiesAndSiteData: Boolean(settings.clearOnCloseOptions?.cookiesAndSiteData),
+                              cachedImagesAndFiles: Boolean(settings.clearOnCloseOptions?.cachedImagesAndFiles),
+                              sitePermissions: Boolean(settings.clearOnCloseOptions?.sitePermissions),
+                              [key]: e.target.checked
+                            }
+                          })
+                        }
+                      />
+                    </label>
+                  ))}
+                </div>
+
                 {/* Additional Privacy Toggles */}
                 <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 13 }}>
                   <span>Clear Browsing Data on Close (Ghost Container Mode)</span>
@@ -2755,6 +2794,24 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     type="checkbox"
                     checked={settings.askDownloadLocation}
                     onChange={(e) => update({ askDownloadLocation: e.target.checked })}
+                  />
+                </label>
+
+                <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 13 }}>
+                  <span>Open Office files in the browser</span>
+                  <input
+                    type="checkbox"
+                    checked={settings.openOfficeFilesInBrowser !== false}
+                    onChange={(e) => update({ openOfficeFilesInBrowser: e.target.checked })}
+                  />
+                </label>
+
+                <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 13 }}>
+                  <span>Show downloads menu when a download starts</span>
+                  <input
+                    type="checkbox"
+                    checked={settings.showDownloadsMenuOnStart !== false}
+                    onChange={(e) => update({ showDownloadsMenuOnStart: e.target.checked })}
                   />
                 </label>
 
@@ -3366,6 +3423,49 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 <div style={{ fontSize: 12, color: 'var(--text-secondary)', paddingLeft: 2, display: 'flex', flexDirection: 'column', gap: 3 }}>
                   <div>This browser is made possible by the Chromium open source project and other open source software.</div>
                   <div>Zetelium • Author: vicky • © 2026 Zetelium. All rights reserved.</div>
+                </div>
+
+                {/* Separate Chromium Engine Version Check */}
+                <div className="glass-card" style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
+                    <div>
+                      <div style={{ fontSize: 13.5, fontWeight: 700 }}>Chromium Engine</div>
+                      <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+                        Current: Chromium {aboutInfo?.chromiumVersion ?? '...'} (Electron {aboutInfo?.electronVersion ?? '...'})
+                      </div>
+                      <div style={{ fontSize: 11.5, color: 'var(--text-secondary)' }}>
+                        Bundled inside .BROWSER Desktop (updates via app releases)
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      className="pill-btn"
+                      disabled={chromiumCheckBusy}
+                      onClick={async () => {
+                        setChromiumCheckBusy(true);
+                        setChromiumCheckStatus('Checking Chromium version...');
+                        try {
+                          const res = await window.safariAPI.checkChromiumUpdates();
+                          if (res.error) {
+                            setChromiumCheckStatus(`Check failed: ${res.error}`);
+                          } else if (res.upToDate) {
+                            setChromiumCheckStatus(`Chromium ${res.currentChromium} is up to date (Checked ${new Date(res.checkedAt).toLocaleTimeString()})`);
+                          } else {
+                            setChromiumCheckStatus(`Newer engine available: Chromium ${res.latestChromium} (Latest Electron ${res.latestElectron})`);
+                          }
+                        } finally {
+                          setChromiumCheckBusy(false);
+                        }
+                      }}
+                    >
+                      {chromiumCheckBusy ? 'Checking...' : 'Check Chromium Version'}
+                    </button>
+                  </div>
+                  {chromiumCheckStatus && (
+                    <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--accent)' }}>
+                      {chromiumCheckStatus}
+                    </div>
+                  )}
                 </div>
 
                 {/* Mandatory Technical & Engine Details */}

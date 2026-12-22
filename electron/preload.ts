@@ -163,6 +163,15 @@ export interface SafariAPI {
   openSystemProxySettings: () => void;
   getAboutInfo: () => Promise<BrowserAboutInfo>;
   checkForUpdates: () => Promise<{ upToDate: boolean; latestVersion: string; checkedAt: number }>;
+  checkChromiumUpdates: () => Promise<{
+    currentChromium: string;
+    currentElectron: string;
+    latestChromium: string;
+    latestElectron: string;
+    upToDate: boolean;
+    checkedAt: number;
+    error?: string;
+  }>;
   downloadUpdate: () => Promise<void>;
   installUpdate: () => Promise<void>;
   getSearchSuggestions: (query: string) => Promise<string[]>;
@@ -386,6 +395,7 @@ const api: SafariAPI = {
   openSystemProxySettings: () => ipcRenderer.send('system:open-proxy'),
   getAboutInfo: () => ipcRenderer.invoke('system:about-info'),
   checkForUpdates: () => ipcRenderer.invoke('system:check-updates'),
+  checkChromiumUpdates: () => ipcRenderer.invoke('system:check-chromium'),
   downloadUpdate: () => ipcRenderer.invoke('system:download-update'),
   installUpdate: () => ipcRenderer.invoke('system:install-update'),
   getSearchSuggestions: (query) => ipcRenderer.invoke('search:suggestions', query),

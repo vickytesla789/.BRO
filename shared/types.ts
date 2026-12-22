@@ -460,6 +460,15 @@ export interface BrowserSettings {
   downloadedLanguages: string[];
   defaultDownloadPath?: string;
   askDownloadLocation: boolean;
+  openOfficeFilesInBrowser?: boolean;
+  showDownloadsMenuOnStart?: boolean;
+  clearOnCloseOptions?: {
+    browsingHistory: boolean;
+    downloadHistory: boolean;
+    cookiesAndSiteData: boolean;
+    cachedImagesAndFiles: boolean;
+    sitePermissions: boolean;
+  };
   highVisibilityFocusOutline: boolean;
   defaultPageZoom: number;
   showMiniSelectionMenu: boolean;

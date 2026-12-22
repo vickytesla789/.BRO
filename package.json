@@ -1,6 +1,6 @@
 {
   "name": "retina-browser",
-  "version": "2.1.3",
+  "version": "3.0.0",
   "author": "vicky",
   "license": "MIT",
   "description": ".BROWSER — security-first desktop browser with Kattabomman Vault, Containers, Tab Groups, and Mesh Hub",
