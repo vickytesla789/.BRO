@@ -3738,7 +3738,9 @@ function registerIpcHandlers(): void {
   ipcMain.handle('system:install-update', () => {
     if (!app.isPackaged) return;
     if (currentUpdateStatus.phase === 'downloaded') {
-      autoUpdater.quitAndInstall();
+      allowAppClose = true;
+      store.flushSave();
+      autoUpdater.quitAndInstall(true, true);
     }
   });
 
@@ -4605,7 +4607,9 @@ app.whenReady().then(async () => {
         currentUpdateStatus.phase === 'downloaded' &&
         powerMonitor.getSystemIdleTime() >= 120
       ) {
-        autoUpdater.quitAndInstall();
+        allowAppClose = true;
+        store.flushSave();
+        autoUpdater.quitAndInstall(true, true);
       }
     }, 30_000);
     sleepTimer.unref();
@@ -4656,6 +4660,10 @@ app.on('window-all-closed', async () => {
     app.quit();
     setTimeout(() => app.exit(0), 1500).unref();
   }
+});
+
+app.on('before-quit', () => {
+  allowAppClose = true;
 });
 
 app.on('will-quit', () => {
