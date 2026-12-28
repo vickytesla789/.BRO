@@ -3613,6 +3613,12 @@ function registerIpcHandlers(): void {
     }
   });
 
+  ipcMain.on('system:open-mail', (_e, mailtoUrl: string) => {
+    if (typeof mailtoUrl === 'string' && mailtoUrl.startsWith('mailto:')) {
+      shell.openExternal(mailtoUrl).catch(() => {});
+    }
+  });
+
   ipcMain.handle('system:about-info', () => ({
     appVersion: app.getVersion(),
     electronVersion: process.versions.electron,

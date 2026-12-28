@@ -161,6 +161,7 @@ export interface SafariAPI {
   pickDownloadFolder: () => Promise<string | null>;
   showDownloadInFolder: (savePath: string) => void;
   openSystemProxySettings: () => void;
+  openExternalMail: (mailtoUrl: string) => void;
   getAboutInfo: () => Promise<BrowserAboutInfo>;
   checkForUpdates: () => Promise<{ upToDate: boolean; latestVersion: string; checkedAt: number }>;
   checkChromiumUpdates: () => Promise<{
@@ -393,6 +394,7 @@ const api: SafariAPI = {
   pickDownloadFolder: () => ipcRenderer.invoke('downloads:pick-folder'),
   showDownloadInFolder: (savePath) => ipcRenderer.send('downloads:show-in-folder', savePath),
   openSystemProxySettings: () => ipcRenderer.send('system:open-proxy'),
+  openExternalMail: (mailtoUrl) => ipcRenderer.send('system:open-mail', mailtoUrl),
   getAboutInfo: () => ipcRenderer.invoke('system:about-info'),
   checkForUpdates: () => ipcRenderer.invoke('system:check-updates'),
   checkChromiumUpdates: () => ipcRenderer.invoke('system:check-chromium'),

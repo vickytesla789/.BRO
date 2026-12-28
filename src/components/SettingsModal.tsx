@@ -3429,7 +3429,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
                 {/* About, Feedback & Support */}
                 <div className="glass-card" style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 10, fontSize: 12.5 }}>
-                  <div style={{ fontSize: 13, fontWeight: 700 }}>About, Feedback &amp; Support</div>
+                  <div style={{ fontSize: 13, fontWeight: 700 }}>About, Feedback, Support &amp; Donate</div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <span style={{ color: 'var(--text-secondary)' }}>Author</span>
                     <span style={{ fontWeight: 600 }}>Vicky (Zetelium)</span>
@@ -3439,26 +3439,51 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       <div style={{ fontWeight: 600 }}>Feedback</div>
                       <div style={{ fontSize: 11.5, color: 'var(--text-secondary)' }}>vigneshvyaasan@proton.me</div>
                     </div>
-                    <a
-                      href="mailto:vigneshvyaasan@proton.me?subject=.BROWSER%20Desktop%20Feedback"
+                    <button
+                      type="button"
                       className="pill-btn primary"
-                      style={{ textDecoration: 'none' }}
+                      onClick={() =>
+                        window.safariAPI.openExternalMail(
+                          'mailto:vigneshvyaasan@proton.me?subject=.BROWSER%20Desktop%20Feedback'
+                        )
+                      }
                     >
                       Send Feedback
-                    </a>
+                    </button>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
                     <div>
                       <div style={{ fontWeight: 600 }}>Support</div>
                       <div style={{ fontSize: 11.5, color: 'var(--text-secondary)' }}>Mail vigneshvyaasan@proton.me for details</div>
                     </div>
-                    <a
-                      href="mailto:vigneshvyaasan@proton.me?subject=.BROWSER%20Desktop%20Support"
+                    <button
+                      type="button"
                       className="pill-btn"
-                      style={{ textDecoration: 'none' }}
+                      onClick={() =>
+                        window.safariAPI.openExternalMail(
+                          'mailto:vigneshvyaasan@proton.me?subject=.BROWSER%20Desktop%20Support'
+                        )
+                      }
                     >
                       Contact Support
-                    </a>
+                    </button>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                    <div>
+                      <div style={{ fontWeight: 600 }}>Donate</div>
+                      <div style={{ fontSize: 11.5, color: 'var(--text-secondary)' }}>Mail vigneshvyaasan@proton.me to get details</div>
+                    </div>
+                    <button
+                      type="button"
+                      className="pill-btn"
+                      onClick={() =>
+                        window.safariAPI.openExternalMail(
+                          'mailto:vigneshvyaasan@proton.me?subject=.BROWSER%20Donation%20Details'
+                        )
+                      }
+                    >
+                      Request Details
+                    </button>
                   </div>
                 </div>
 
